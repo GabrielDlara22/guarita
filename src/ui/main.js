@@ -73,6 +73,8 @@ export const app = {
     if (!PAGES.has(page)) return;
     app.page = page;
     app.view = 'gui';
+    app.recordCmd(app.fw, `gui:${page}`);
+    updateMission();
     resetScreenState();
     save();
     renderStage();

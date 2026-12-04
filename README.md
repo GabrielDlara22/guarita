@@ -40,14 +40,14 @@ O Guarita resolve isso com duas coisas juntas:
 | 4 | 🧱 VLANs | Cria a VLAN 30 do Financeiro, com DHCP e reserva da impressora |
 | 5 | 📜 Políticas | Libera a internet com o mínimo necessário (e cai na pegadinha do DNS) |
 | 6 | 🖨️ Menor privilégio | Deixa o Comercial imprimir no Financeiro, **só** na porta 9100 |
-| 7 | 🛡️ Filtro web | Bloqueia redes sociais, streaming, apostas e phishing |
+| 7 | 🛡️ Web Filter | Bloqueia redes sociais, streaming, apostas e phishing |
 | 8 | 🔓 Liberar o que está bloqueado | Exceção por MAC + lista de URL + **ordem das regras** (`move 4 before 1`) |
-| 9 | 📱 Controle de aplicação | Bloqueia P2P, jogos e proxies anônimos |
-| 10 | 🔐 VPN IPsec | Monta o túnel matriz↔filial e descobre no log do IKE o que o técnico do Rio errou |
-| 11 | 🔎 Troubleshooting | Resolve um chamado real com `diagnose debug flow`: fase 2, rota de volta e regra nos dois lados |
-| 12 | 🧑‍⚖️ Auditoria | Limpa a bagunça do estagiário (regra any→any e painel exposto na internet) |
+| 9 | 📱 Application Control | Bloqueia P2P, jogos e proxies anônimos |
+| 10 | 🔐 VPN IPsec | Usa o IPsec Wizard, descobre o que o técnico do Rio errou e endurece a criptografia |
+| 11 | 🔎 Troubleshooting | Resolve um chamado real com Policy Lookup e `diagnose debug flow`: Phase 2 Selector, rota de volta e política nos dois lados |
+| 12 | 🧑‍⚖️ Security Rating | Limpa a bagunça do estagiário (política any→any e painel exposto na internet) |
 
-Cada missão mostra **onde clicar no painel** (ex.: *Network › Interfaces › Create New*) e também o caminho pelo CLI. Ela tem dicas progressivas e o botão **"Digitar a resposta no CLI"**, que executa a solução comando por comando.
+Cada missão traz o **passo a passo no painel**, com os nomes exatos dos menus, botões e campos (ex.: *Network › Interfaces › Create New → Type VLAN → VLAN ID 30*), e também o caminho pelo CLI. Ela tem dicas progressivas e o botão **"Digitar a resposta no CLI"**, que executa a solução comando por comando.
 
 ## O painel: igual ao do equipamento
 

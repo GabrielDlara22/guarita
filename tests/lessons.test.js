@@ -12,6 +12,7 @@ test('cada capítulo tem conteúdo, quiz válido e missão', () => {
     for (const q of l.quiz ?? []) assert.ok(q.answer >= 0 && q.answer < q.options.length, `${l.id}: ${q.q}`);
     assert.ok(l.mission.tasks.length >= 2, l.id);
     assert.ok(l.mission.hints.length >= 1, l.id);
+    assert.ok(l.mission.steps?.length >= 2, `${l.id}: passo a passo no painel`);
   }
 });
 
@@ -27,7 +28,7 @@ for (const [i, lesson] of LESSONS.entries()) {
     applySolution(w, lesson, ctx);
     if (lesson.mission.explore) {
       ctx.traces.push({ from: 'pc-joao', to: 'pc-maria' }, { from: 'pc-joao', to: 'google.com' });
-      ctx.cmds.push({ fw: 'FW-MATRIZ', line: 'get router info routing-table all' });
+      ctx.cmds.push({ fw: 'FW-MATRIZ', line: 'get router info routing-table all' }, { fw: 'FW-MATRIZ', line: 'gui:pol-policy' }, { fw: 'FW-MATRIZ', line: 'gui:net-routes' });
     }
     const after = checkMission(lesson, w, ctx);
     assert.deepEqual(after.filter((t) => !t.done).map((t) => t.text), []);

@@ -71,13 +71,13 @@ export function updateMission() {
   box.innerHTML = `
     <h4>🎯 Missão</h4>
     <div>${L.mission.goal}</div>
-    ${L.mission.gui ? `<div class="gui-path">📍 <b>No painel:</b> ${L.mission.gui}</div>` : ''}
-    ${L.mission.solution ? '<div class="small muted" style="margin-top:6px">⌨️ Ou faça tudo pelo <b>CLI Console</b> (botão <code>&gt;_</code> no topo do painel).</div>' : ''}
+    ${L.mission.steps ? `<div class="gui-path"><b>🖱️ Passo a passo no painel</b><ol>${L.mission.steps.map((x) => `<li>${x}</li>`).join('')}</ol></div>` : ''}
+    ${L.mission.cli ? `<div class="small muted" style="margin-top:6px">⌨️ Pelo <b>CLI Console</b> (botão <code>&gt;_</code> no topo do painel): ${L.mission.cli}</div>` : ''}
     <ul class="tasks">${tasks.map((t) => `<li class="${t.done ? 'done' : ''}"><i>${t.done ? '✓' : ''}</i><span>${esc(t.text)}</span></li>`).join('')}</ul>
     ${L.mission.hints.slice(0, nHints).map((h) => `<div class="hint">💡 ${esc(h)}</div>`).join('')}
     <div class="mission-actions">
       ${nHints < L.mission.hints.length ? `<button class="btn sm" id="hint">💡 Dica ${nHints + 1}/${L.mission.hints.length}</button>` : ''}
-      ${sol ? '<button class="btn sm" id="show-sol">👀 Ver a resposta</button>' : ''}
+      ${sol ? '<button class="btn sm" id="show-sol">👀 Ver a resposta (CLI)</button>' : ''}
     </div>
     <div class="solution" id="sol" hidden>${sol ? Object.entries(sol).map(([fw, s]) => `<p class="small"><b>${fw}</b></p><pre>${esc(s)}</pre>`).join('') + '<button class="btn sm primary" id="run-sol">▶ Digitar a resposta no CLI</button>' : ''}</div>
     ${all ? `<div class="complete"><b>🎉 Missão cumprida!</b>${app.lessonIdx < LESSONS.length - 1 ? `<button class="btn primary" id="next">Próximo capítulo: ${LESSONS[app.lessonIdx + 1].emoji} ${esc(LESSONS[app.lessonIdx + 1].title)} →</button>` : '<span>Você concluiu o curso inteiro. Agora é praticar no 🧪 Laboratório livre!</span>'}</div>` : ''}`;

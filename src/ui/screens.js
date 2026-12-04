@@ -403,6 +403,7 @@ function policyLookup(page) {
   box.addEventListener('click', (e) => {
     if (e.target.closest('[data-x]')) box.remove();
     if (!e.target.closest('[data-search]')) return;
+    app.recordCmd(app.fw, 'gui:policy-lookup');
     const w = app.world;
     const domain = !isIp(st.dst) && SITES[st.dst] ? st.dst : null;
     const dst = domain ? SITES[domain].ip : st.dst;
