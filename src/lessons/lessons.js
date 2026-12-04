@@ -40,7 +40,8 @@ export const LESSONS = [
       { q: 'Qual o papel do firewall?', options: ['Deixar a internet mais rápida', 'Decidir o que pode passar entre redes', 'Distribuir energia aos PCs', 'Guardar os arquivos da empresa'], answer: 1, explain: 'Ele é o porteiro: inspeciona cada pacote e aplica as regras.' },
     ],
     mission: {
-      goal: 'Vamos ver um pacote andando. Abra a aba <b>🗺️ Topologia</b>, escolha <b>origem: PC do João</b>, <b>destino: PC da Maria</b>, protocolo <b>ping</b> e clique em <b>Enviar pacote</b>.',
+      gui: `🗺️ Mapa da rede e testes → Origem / Destino / Protocolo → <b>Enviar pacote</b>`,
+      goal: 'Vamos ver um pacote andando. Clique em <b>🗺️ Mapa da rede e testes</b> (no topo), escolha <b>origem: PC do João</b>, <b>destino: PC da Maria</b>, protocolo <b>ping</b> e clique em <b>Enviar pacote</b>.',
       tasks: [
         { text: 'Acertar o quiz', check: (w, ctx) => ctx.quizDone.has('rede') },
         { text: 'Mandar um ping do PC do João para o PC da Maria', check: (w, ctx) => traced(ctx, (t) => t.from === 'pc-joao' && t.to === 'pc-maria') },
@@ -80,7 +81,8 @@ export const LESSONS = [
       { q: '/26 é igual a qual máscara?', options: ['255.255.255.0', '255.255.255.192', '255.255.255.252', '255.255.0.0'], answer: 1, explain: '26 uns: 24 nos três primeiros bytes + 2 no último (11000000 = 192).' },
     ],
     mission: {
-      goal: 'Use a calculadora acima com alguns endereços e acerte o quiz. Depois, no <b>⌨️ CLI</b> do FW-MATRIZ, rode <code>get router info routing-table all</code> e veja as redes que o firewall conhece.',
+      gui: `<b>Dashboard › Network</b> (quadro Routing) mostra a mesma tabela de rotas`,
+      goal: 'Use a calculadora acima com alguns endereços e acerte o quiz. Depois abra o <b>CLI Console</b> (botão <code>&gt;_</code> no canto superior direito do painel) e rode <code>get router info routing-table all</code> e veja as redes que o firewall conhece.',
       tasks: [
         { text: 'Acertar o quiz', check: (w, ctx) => ctx.quizDone.has('mascara') },
         { text: 'Ver a tabela de rotas: get router info routing-table all', check: (w, ctx) => ranCmd(ctx, /^get router info routing-table/) },
@@ -110,6 +112,7 @@ FW-MATRIZ # execute dhcp lease-list</pre>`,
       { q: 'Por que fazer reserva de DHCP para a impressora?', options: ['Para ela imprimir mais rápido', 'Para ela ter sempre o mesmo IP', 'Para economizar tinta', 'Para bloquear a internet dela'], answer: 1, explain: 'Com IP fixo, os PCs e as regras do firewall sempre a encontram.' },
     ],
     mission: {
+      gui: `<b>Dashboard › Network</b> (quadro DHCP) mostra IP, MAC e fabricante de cada máquina. A reserva com IP escolhido fica em <b>Network › Interfaces › port2 › Edit › DHCP Server › Advanced › IP address assignment rules</b>`,
       goal: `O diretor reclamou que "às vezes" uma regra dele não funciona: o IP do notebook muda. Vamos <b>reservar o IP 192.168.10.50 para o MAC do notebook do Diretor</b>.<br><br>
 1) No CLI, descubra o MAC com <code>get system arp</code> ou <code>execute dhcp lease-list</code>.<br>
 2) Crie a reserva dentro do servidor DHCP 1.`,
@@ -165,11 +168,12 @@ execute dhcp lease-list`,
         set role lan
     next
 end</pre>
-<p>💡 Prefere clicar? Tudo isso também dá para fazer no menu <b>Rede → Interfaces</b> do painel. O CLI e o painel mexem na mesma configuração.</p>`,
+<p>💡 No painel: <b>Network › Interfaces › Create New</b>. O CLI e o painel mexem na mesma configuração: use o que preferir (no dia a dia, a maioria cria pelo painel e confere pelo CLI).</p>`,
     quiz: [
       { q: 'Por que separar setores em VLANs?', options: ['Para a internet ficar mais rápida', 'Para o tráfego entre setores passar pelo firewall e poder ser controlado', 'Porque o switch exige', 'Para economizar IPs'], answer: 1, explain: 'Dentro da mesma rede o switch entrega direto; entre VLANs, só passando pelo firewall, onde existem regras.' },
     ],
     mission: {
+      gui: `<b>Network › Interfaces › Create New</b> → Name <code>financeiro</code>, Type <b>VLAN</b>, Interface <b>port2</b>, VLAN ID <b>30</b>, Role LAN, IP/Netmask <code>10.10.30.1/24</code>, PING → ligue <b>DHCP Server</b>, Address range <code>10.10.30.100–10.10.30.150</code>, e em Advanced crie a regra MAC → <code>10.10.30.10</code>`,
       goal: 'Crie a VLAN 30 do Financeiro, o DHCP dela e a reserva da impressora. Quando terminar, a Ana e a impressora ganham IP sozinhas.',
       tasks: [
         { text: 'Interface "financeiro" (VLAN 30 na port2) com IP 10.10.30.1/24', check: (w) => { const i = iface(w, 'FW-MATRIZ', 'financeiro'); return !!i && i.type === 'vlan' && i.vlanid === 30 && i.interface === 'port2' && i.addr === '10.10.30.1' && i.cidr.prefix === 24; } },
@@ -246,6 +250,7 @@ end`,
       { q: 'Para que serve o NAT na saída para a internet?', options: ['Criptografar os dados', 'Trocar o IP privado pelo IP público, para a resposta voltar', 'Bloquear vírus', 'Acelerar downloads'], answer: 1, explain: 'IP privado não é roteado na internet; o NAT "empresta" o IP público do firewall.' },
     ],
     mission: {
+      gui: `<b>Policy & Objects › Addresses › Create New</b> (as duas redes) → <b>Policy & Objects › Firewall Policy › Create New</b> (Incoming/Outgoing Interface, Source, Destination, Service, ACCEPT, NAT)`,
       goal: `Liberar a internet para a matriz <b>com o mínimo necessário</b> (navegar e pingar):<br>
 • Objetos: <code>lan-matriz</code> (192.168.10.0/24) e <code>rede-financeiro</code> (10.10.30.0/24)<br>
 • Regra <b>1</b> "lan-internet": port2 → port1, lan-matriz → all, serviços HTTP HTTPS DNS PING, accept, NAT<br>
@@ -260,7 +265,7 @@ E repare: o João <b>não</b> deve alcançar o Financeiro (não criamos regra pa
       hints: [
         'config firewall address → edit "lan-matriz" → set subnet 192.168.10.0/24 → next → edit "rede-financeiro" → set subnet 10.10.30.0/24 → next → end',
         'config firewall policy → edit 1 → set name "lan-internet" → set srcintf "port2" → set dstintf "port1" → set srcaddr "lan-matriz" → set dstaddr "all" → set service "HTTP" "HTTPS" "DNS" "PING" → set action accept → set nat enable → next',
-        'Testou e não abriu? Use o 🗺️ Testar pacote e leia o motivo: ele mostra qual regra foi usada e por que as outras não serviram.',
+        'Testou e não abriu? Use o 🗺️ Mapa da rede e testes e leia o motivo: ele mostra qual regra foi usada e por que as outras não serviram.',
       ],
       solution: {
         'FW-MATRIZ': `config firewall address
@@ -314,6 +319,7 @@ end`,
       { q: 'O que significa um objeto 10.10.30.10/32?', options: ['A rede inteira 10.10.30.x', 'Exatamente um IP: 10.10.30.10', '32 IPs', 'Um IP público'], answer: 1, explain: '/32 = todos os 32 bits são "rede", sobra só um endereço.' },
     ],
     mission: {
+      gui: `<b>Policy & Objects › Addresses › Create New</b> (IP/Netmask <code>10.10.30.10/32</code>) → <b>Firewall Policy › Create New</b>, com NAT desligado`,
       goal: 'Crie o objeto <code>impressora-fin</code> e a regra <b>3</b> "comercial-impressora": port2 → financeiro, lan-matriz → impressora-fin, serviço PRINTER, accept, <b>sem NAT</b>.',
       tasks: [
         { text: 'João imprime (TCP 9100 na impressora)', check: (w) => ok(w, 'pc-joao', 'impressora', 'tcp', 9100) },
@@ -371,6 +377,7 @@ end</pre>
       { q: 'O que o perfil de filtro web faz que a política sozinha não faz?', options: ['Decide a porta', 'Olha QUAL site está sendo acessado e bloqueia por categoria', 'Dá IP aos PCs', 'Cria VPN'], answer: 1, explain: 'A política vê IPs e portas; o filtro web entende o nome do site e a categoria dele.' },
     ],
     mission: {
+      gui: `<b>Security Profiles › Web Filter › Create New</b> (marque <b>Block</b> nas categorias) → <b>Policy & Objects › Firewall Policy</b> → edite as políticas 1 e 2 → Security Profiles › <b>Web Filter</b> ligado com o perfil`,
       goal: 'Crie o perfil <code>padrao</code> bloqueando: <b>3</b> (apostas), <b>4</b> (redes sociais), <b>5</b> (streaming), <b>14</b> (malware) e <b>15</b> (phishing). Ative-o na regra 1 (lan-internet) <b>e</b> na regra 2 (financeiro-internet).',
       tasks: [
         { text: 'João NÃO abre youtube.com', check: (w) => !ok(w, 'pc-joao', 'youtube.com') && ok(w, 'pc-joao', 'google.com') },
@@ -453,6 +460,7 @@ end</pre>
       { q: 'Por que usar o MAC em vez do IP da Maria?', options: ['MAC é mais bonito', 'O IP dela pode mudar pelo DHCP; o MAC não', 'IP não funciona em regras', 'MAC é mais rápido'], answer: 1, explain: 'Identidade estável = regra que não quebra sozinha.' },
     ],
     mission: {
+      gui: `<b>Addresses › Create New</b> → Type <b>Device (MAC Address)</b> → <b>Security Profiles › Web Filter › Create New</b> "marketing" com <b>Static URL Filter</b> (Exempt) → <b>Firewall Policy › Create New</b> → <b>arraste</b> a nova política para o topo da lista`,
       goal: `1) Objeto <code>maria-mkt</code> do tipo <b>mac</b> (a4:83:e7:5b:20:02).<br>
 2) Lista de URL <b>1</b> "liberados-marketing" com <code>youtube.com</code> e <code>instagram.com</code> como <b>exempt</b>.<br>
 3) Perfil <code>marketing</code>: as mesmas categorias do padrão + <code>urlfilter-table 1</code>. (Atalho: dentro de config webfilter profile, <code>clone padrao to marketing</code> e depois edite.)<br>
@@ -539,6 +547,7 @@ end</pre>
       { q: 'Por que bloquear a categoria "Proxy"?', options: ['Porque deixa o PC lento', 'Porque proxies servem para driblar o filtro web', 'Porque é ilegal', 'Não precisa bloquear'], answer: 1, explain: 'Com um proxy anônimo o usuário "esconde" o site de verdade do filtro.' },
     ],
     mission: {
+      gui: `<b>Security Profiles › Application Control › Create New</b> (Block em P2P, Proxy, Game) → <b>Firewall Policy</b> → edite 1 e 2 → <b>Application Control</b> ligado`,
       goal: 'Crie a lista de aplicação <code>padrao</code> bloqueando as categorias <b>P2P</b>, <b>Proxy</b> e <b>Game</b> e aplique nas regras 1 e 2 (<code>set application-list "padrao"</code>).',
       tasks: [
         { text: 'João NÃO usa o proxy-livre.net (Tor)', check: (w) => !ok(w, 'pc-joao', 'proxy-livre.net') },
@@ -649,12 +658,13 @@ end`,
 <p>⚠️ O técnico do Rio já configurou o lado dele, mas <b>alguma coisa não bate</b>. Para investigar, rode no CLI:</p>
 <pre class="cli-sample">diagnose debug application ike -1
 diagnose debug enable</pre>
-<p>Para mexer no outro firewall, troque o <b>dispositivo</b> no topo da tela para <code>FW-FILIAL</code>.</p>`,
+<p>Para mexer no outro firewall, troque o <b>Logado em</b> (no topo da tela) para <code>FW-FILIAL</code>, como se você abrisse o painel do outro equipamento.</p>`,
     quiz: [
       { q: 'A fase 1 subiu, mas a fase 2 não. O mais provável é:', options: ['Senha errada', 'As redes (seletores) não estão espelhadas nos dois lados', 'Sem internet', 'Cabo solto'], answer: 1, explain: 'Senha errada derruba a fase 1. Na fase 2 o clássico é src/dst não espelhados.' },
       { q: 'Na política que manda tráfego para o túnel, o NAT deve ficar…', options: ['Ligado', 'Desligado: o outro lado precisa ver o IP real', 'Tanto faz', 'Ligado só na volta'], answer: 1, explain: 'As regras da filial esperam 192.168.10.0/24; com NAT a origem viraria o IP público e nada casaria.' },
     ],
     mission: {
+      gui: `<b>VPN › IPsec Wizard</b> (Site to Site, nome <code>vpn-filial</code>) → depois <b>VPN › IPsec Tunnels › vpn-filial › Edit</b> para deixar só AES256/SHA256 na Phase 1 Proposal. No outro lado: <b>Logado em FW-FILIAL › VPN › IPsec Tunnels › vpn-matriz › Edit</b>`,
       goal: 'Monte o lado da matriz (fase 1 <code>vpn-filial</code>, fase 2, rota, objeto, 2 políticas), descubra o que o técnico do Rio errou e corrija no FW-FILIAL. Objetivo final: o João acessa o ERP (TCP 8069).',
       tasks: [
         { text: 'Fase 1 e fase 2 do túnel UP', check: (w) => { const t = w.clone().negotiate('FW-MATRIZ', 'vpn-filial'); return t.up; } },
@@ -762,6 +772,7 @@ end</pre>`,
       { q: 'Qual ferramenta mostra, passo a passo, qual rota e qual regra o firewall usou para um pacote?', options: ['execute ping', 'diagnose debug flow', 'show system interface', 'get system status'], answer: 1, explain: 'O debug flow é a ferramenta nº 1 de troubleshooting.' },
     ],
     mission: {
+      gui: `<b>Policy & Objects › Services › Create New</b> (ERP) · <b>VPN › IPsec Tunnels › Edit › Phase 2 Selectors › Create New</b> · <b>Network › Static Routes</b> · <b>Firewall Policy</b>, nos dois firewalls. O <code>diagnose debug flow</code> fica no <b>CLI Console</b>`,
       goal: 'Faça a Ana acessar o ERP (TCP 8069), <b>só</b> o ERP. Você vai mexer nos dois firewalls.',
       tasks: [
         { text: 'Usar o diagnose debug flow', check: (w, ctx) => ranCmd(ctx, /^diag(nose)? debug flow \S+ \S+/) },
@@ -776,6 +787,11 @@ end</pre>`,
       ],
       solution: {
         'FW-MATRIZ': `diagnose debug flow pc-ana srv-erp tcp 8069
+config firewall address
+    edit "lan-filial"
+        set subnet 192.168.20.0 255.255.255.0
+    next
+end
 config firewall service custom
     edit "ERP"
         set tcp-portrange 8069
@@ -866,7 +882,7 @@ config firewall policy
 end`,
     },
     content: `
-<p>Segunda-feira. Um estagiário "estava testando umas coisas" no FW-MATRIZ no fim de semana. Abra a aba <b>🧑‍⚖️ Auditoria</b>: ela analisa a configuração como um auditor faria e dá uma nota.</p>
+<p>Segunda-feira. Um estagiário "estava testando umas coisas" no FW-MATRIZ no fim de semana. Abra <b>Security Fabric › Security Rating</b>: ele analisa a configuração como um auditor faria e dá uma nota.</p>
 <h3>✅ Checklist de um firewall bem configurado</h3>
 <ul>
 <li><b>Nada de "any → any → ALL"</b>. Cada regra diz quem, para onde e o quê.</li>
@@ -883,6 +899,7 @@ end`,
       { q: 'Por que não liberar HTTPS/SSH de administração na interface WAN?', options: ['Fica lento', 'Qualquer um na internet pode tentar invadir o painel', 'Gasta licença', 'Não faz diferença'], answer: 1, explain: 'Painel exposto = alvo de força bruta e de falhas de segurança do próprio firewall.' },
     ],
     mission: {
+      gui: `<b>Security Fabric › Security Rating</b> → <b>Policy & Objects › Firewall Policy</b> (apague a 99) → <b>Network › Interfaces › port1 › Edit › Administrative Access</b> (deixe só PING)`,
       goal: 'Deixe a auditoria do FW-MATRIZ <b>sem nenhum erro vermelho</b>: apague a regra do estagiário e feche a administração na WAN.',
       tasks: [
         { text: 'Remover a regra 99 do estagiário', check: (w) => !policies(w, 'FW-MATRIZ').some((p) => p.key === '99') },

@@ -6,7 +6,7 @@
 
 **Aprenda firewall do zero, num firewall de verdade.**
 
-Um firewall de nova geração simulado no navegador, com CLI no estilo FortiOS, VPN IPsec, filtro web, controle de aplicação, rastreio de pacotes e uma **aula interativa de 12 capítulos**. Ela começa em "o que é um IP" e vai até derrubar e consertar uma VPN entre matriz e filial.
+Um firewall de nova geração simulado no navegador, com **o painel e a CLI organizados como os do equipamento real**: mesmos menus, mesmas telas, mesmos formulários e a mesma sintaxe de comandos. Tudo vem acompanhado de uma **aula interativa de 12 capítulos**, que começa em "o que é um IP" e vai até derrubar e consertar uma VPN entre matriz e filial.
 
 [![CI](https://github.com/GabrielDlara22/guarita/actions/workflows/deploy.yml/badge.svg)](https://github.com/GabrielDlara22/guarita/actions)
 ![zero dependências](https://img.shields.io/badge/depend%C3%AAncias-0-f5b301)
@@ -15,7 +15,7 @@ Um firewall de nova geração simulado no navegador, com CLI no estilo FortiOS, 
 
 ### [▶ Abrir a aula](https://gabrieldlara22.github.io/guarita)
 
-<img src="docs/aula.jpg" alt="Guarita: aula, topologia e pacote atravessando a VPN" width="900" />
+<img src="docs/aula.jpg" alt="Guarita: aula ao lado do painel do firewall" width="900" />
 
 </div>
 
@@ -47,22 +47,48 @@ O Guarita resolve isso com duas coisas juntas:
 | 11 | 🔎 Troubleshooting | Resolve um chamado real com `diagnose debug flow`: fase 2, rota de volta e regra nos dois lados |
 | 12 | 🧑‍⚖️ Auditoria | Limpa a bagunça do estagiário (regra any→any e painel exposto na internet) |
 
-Cada missão tem dicas progressivas e o botão **"Digitar a resposta no CLI"**, que executa a solução comando por comando para você ver como se faz.
+Cada missão mostra **onde clicar no painel** (ex.: *Network › Interfaces › Create New*) e também o caminho pelo CLI. Ela tem dicas progressivas e o botão **"Digitar a resposta no CLI"**, que executa a solução comando por comando.
+
+## O painel: igual ao do equipamento
+
+A ideia é que quem treina aqui saiba usar o firewall de verdade no primeiro dia. Por isso o painel segue a mesma organização do painel web dos firewalls corporativos, com os nomes em inglês, como aparecem no equipamento:
+
+| Menu | O que tem |
+|---|---|
+| **Dashboard › Status / Network** | System Information, portas do equipamento, CPU/memória, sessões, IPsec, Security Rating; monitor de DHCP (IP, MAC, fabricante e *Create DHCP Reservation*), Routing e IPsec |
+| **Network › Interfaces** | Lista agrupada (VLANs dentro da porta física), *Edit Interface* com Role, IP/Netmask, Administrative Access e **DHCP Server** com faixas, gateway, DNS e *IP address assignment rules* (reserva por MAC) |
+| **Network › Static Routes** | Destination, Gateway Address, Interface, Administrative Distance, Status |
+| **Policy & Objects › Firewall Policy** | Tabela *By Sequence* com From/To/Source/Destination/Schedule/Service/Action/NAT/Security Profiles/Log, **arrastar para reordenar**, **Policy Lookup** e o formulário *New Policy* com o painel lateral *Select Entries* |
+| **Policy & Objects › Addresses / Services** | Subnet, IP Range, FQDN e **Device (MAC Address)**; grupos; serviços com portas TCP/UDP |
+| **Security Profiles › Web Filter** | *Category Based Filter* (Allow/Monitor/Block por categoria) e *Static URL Filter* (Exempt/Allow/Block) |
+| **Security Profiles › Application Control** | Ação por categoria e *Application Overrides* |
+| **VPN › IPsec Wizard / IPsec Tunnels** | Assistente *Site to Site* que cria fase 1, fase 2, objetos, rota e políticas, como o real; edição *Custom* com Network, Authentication, Phase 1 Proposal, DH e Phase 2 Selectors |
+| **Security Fabric › Security Rating** | Auditoria automática com severidade |
+| **Log & Report › Forward Traffic** | Logs com *Log Details* |
+| **CLI Console** (`>_`) | Janela flutuante com o CLI, como no equipamento |
+
+Os menus que existem no equipamento mas não são simulados (AntiVirus, SD-WAN, SSL-VPN…) aparecem acinzentados, para o aluno já se acostumar com o lugar de cada coisa.
 
 <table>
 <tr>
-<td><img src="docs/troubleshoot.jpg" alt="Rastreio de pacote" /><br><sub>O rastreio explica cada decisão: rota, regra, e por que cada regra anterior <b>não</b> serviu</sub></td>
-<td><img src="docs/vpn.jpg" alt="VPN IPsec" /><br><sub>VPN DOWN com o motivo exato e o log de negociação IKE</sub></td>
+<td><img src="docs/editor.jpg" alt="Edit Policy" /><br><sub><i>Edit Policy</i>: interfaces, objetos, ACCEPT/DENY, NAT, perfis de segurança e log</sub></td>
+<td><img src="docs/interface.jpg" alt="Edit Interface" /><br><sub><i>Edit Interface</i>: VLAN, acesso administrativo e servidor DHCP</sub></td>
 </tr>
 <tr>
-<td><img src="docs/cli.jpg" alt="CLI" /><br><sub>CLI no estilo FortiOS: <code>config</code>/<code>edit</code>/<code>set</code>/<code>next</code>/<code>end</code>, <code>diagnose</code>, <code>execute</code></sub></td>
-<td><img src="docs/editor.jpg" alt="Editor" /><br><sub>Tudo que se salva pelo painel mostra o <b>comando equivalente</b> no CLI</sub></td>
+<td><img src="docs/politicas.jpg" alt="Firewall Policy" /><br><sub>Lista de políticas por sequência, com a <i>Implicit Deny</i> no fim</sub></td>
+<td><img src="docs/wizard.jpg" alt="IPsec Wizard" /><br><sub><i>VPN Creation Wizard</i>: Review Settings antes de criar</sub></td>
 </tr>
 <tr>
-<td><img src="docs/politicas.jpg" alt="Políticas" /><br><sub>Políticas com ordem, contadores de uso e a política 0 sempre visível</sub></td>
-<td><img src="docs/auditoria.jpg" alt="Auditoria" /><br><sub>Auditoria automática: regras sombreadas, any→any, administração exposta, VPN fraca</sub></td>
+<td><img src="docs/webfilter.jpg" alt="Web Filter" /><br><sub>Perfil de filtro web com categorias e <i>Static URL Filter</i></sub></td>
+<td><img src="docs/dhcp.jpg" alt="Dashboard Network" /><br><sub>Dashboard › Network: o MAC de cada máquina e a reserva de IP com um clique</sub></td>
+</tr>
+<tr>
+<td><img src="docs/cli.jpg" alt="CLI Console" /><br><sub>CLI Console com <code>diagnose debug flow</code></sub></td>
+<td><img src="docs/mapa.jpg" alt="Mapa da rede" /><br><sub>Ferramenta extra do laboratório: o mapa mostra o pacote viajando e explica cada decisão</sub></td>
 </tr>
 </table>
+
+Tudo que se salva pelo painel vira **comandos de CLI** por baixo, e o comando equivalente aparece na tela. É assim que o aluno aprende as duas formas ao mesmo tempo.
 
 ## O laboratório
 
@@ -121,8 +147,8 @@ O progresso fica salvo no navegador (localStorage).
 flowchart LR
   subgraph UI["Navegador (src/ui)"]
     A[Aula + quiz + missões]
-    P[Painel de administração]
-    T[Topologia + teste de pacotes]
+    P[Painel no formato do equipamento]
+    T[Mapa da rede + teste de pacotes]
     C[Terminal CLI]
   end
   P -- gera comandos --> CLI
@@ -143,9 +169,10 @@ flowchart LR
 | `src/core/cli.js` | Interpretador com pilha de contextos (`config` → `edit` → `config` aninhado), diagnósticos e autocompletar |
 | `src/core/world.js` | DHCP com reservas, roteamento por prefixo mais longo, busca de política, filtro web/aplicação, NAT, negociação IKE fase 1/2 e o rastreio de pacotes passo a passo |
 | `src/core/analyzer.js` | Auditoria: regras sombreadas, any→any, saída sem NAT ou sem UTM, painel exposto na WAN, VPN fraca, DHCP fora da rede, objetos sem uso |
-| `src/lessons/` | Os 12 capítulos (texto, quiz, missão, dicas e solução) e o corretor |
+| `src/lessons/` | Os 12 capítulos (texto, quiz, missão, caminho no painel, dicas e solução) e o corretor |
+| `src/ui/screens.js` | As telas do painel (Dashboard, Network, Policy & Objects, Security Profiles, VPN, Log & Report…) |
 
-O painel não escreve na configuração diretamente: cada formulário **gera comandos de CLI** e os executa. Assim existe um único caminho de validação, e o aluno sempre vê o comando equivalente.
+O painel não escreve na configuração diretamente: cada formulário (e o IPsec Wizard) **gera comandos de CLI** e os executa. Assim existe um único caminho de validação, e o aluno sempre vê o comando equivalente.
 
 ## Testes
 
@@ -160,7 +187,7 @@ npm test
 
 ## Aviso
 
-Projeto educacional independente. **Não é afiliado à Fortinet** nem a qualquer fabricante. "FortiGate" e "FortiOS" são marcas da Fortinet, citadas apenas como referência da sintaxe de CLI que o simulador imita. Os IPs do laboratório usam faixas reservadas para documentação e testes (RFC 5737 e RFC 2544), e a classificação de sites é fictícia.
+Projeto educacional independente. **Não é afiliado à Fortinet** nem a qualquer fabricante, e não usa marcas, logotipos nem código deles. "FortiGate" e "FortiOS" são marcas da Fortinet, citadas apenas como referência: a organização dos menus e a sintaxe de CLI seguem o equipamento para que o aprendizado sirva no dia a dia. Os IPs do laboratório usam faixas reservadas para documentação e testes (RFC 5737 e RFC 2544), e a classificação de sites é fictícia.
 
 ## Licença
 

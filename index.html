@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Guarita — aprenda firewall do zero, num firewall de verdade</title>
-  <meta name="description" content="Firewall de nova geração simulado no navegador com uma aula interativa: IP, máscara, DHCP, VLAN, políticas, filtro web, VPN IPsec e troubleshooting. CLI no estilo FortiOS." />
+  <meta name="description" content="Firewall de nova geração simulado no navegador, com o painel e a CLI no formato do equipamento real e uma aula interativa: IP, DHCP, VLAN, políticas, filtro web, VPN IPsec e troubleshooting." />
   <meta name="theme-color" content="#0b1020" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="src/ui/style.css" />
+  <link rel="stylesheet" href="src/ui/device.css" />
 </head>
 <body>
   <header class="top">
@@ -19,8 +20,12 @@
       <button data-mode="aula" class="on">📚 Aula</button>
       <button data-mode="lab">🧪 Laboratório livre</button>
     </div>
+    <div class="mode views" role="tablist" aria-label="Visão">
+      <button data-view="gui" class="on">🖥️ Painel do firewall</button>
+      <button data-view="map">🗺️ Mapa da rede e testes</button>
+    </div>
     <div class="device">
-      <label for="fw">Dispositivo</label>
+      <label for="fw">Logado em</label>
       <select id="fw">
         <option value="FW-MATRIZ">🏢 FW-MATRIZ (São Paulo)</option>
         <option value="FW-FILIAL">🏬 FW-FILIAL (Rio)</option>
@@ -30,12 +35,11 @@
 
   <div class="layout" id="layout">
     <aside class="lesson" id="lesson"></aside>
-    <section class="console">
-      <nav class="nav" id="nav"></nav>
-      <main class="page" id="page"></main>
-    </section>
+    <section class="stage" id="stage"></section>
   </div>
 
+  <button class="show-lesson" id="show-lesson" hidden>📚 Mostrar a aula ▶</button>
+  <div class="console" id="console" hidden></div>
   <div class="toast" id="toast" hidden></div>
   <div class="modal" id="modal" hidden><div class="modal-box" id="modal-box"></div></div>
 

@@ -14,7 +14,7 @@ export function renderLesson() {
   const L = lesson();
   const pct = Math.round((app.completed.size / LESSONS.length) * 100);
   el.innerHTML = `
-    <div class="progress"><span>${app.completed.size}/${LESSONS.length} capítulos</span><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div class="progress"><span>${app.completed.size}/${LESSONS.length} capítulos</span><div class="bar"><i style="width:${pct}%"></i></div><button class="btn sm ghost" id="hide-lesson" title="Esconder a aula para ter mais espaço no painel">◀</button></div>
     <div class="chapters">${LESSONS.map((l, i) => `<button title="${i + 1}. ${esc(l.title)}" data-ch="${i}" class="${i === app.lessonIdx ? 'on' : ''} ${app.completed.has(l.id) ? 'done' : ''}">${l.emoji}</button>`).join('')}</div>
     <div class="meta">Capítulo ${app.lessonIdx + 1} de ${LESSONS.length} · ~${L.minutes} min</div>
     <h1>${L.emoji} ${esc(L.title)}</h1>
@@ -43,6 +43,7 @@ export function renderLesson() {
     box.outerHTML = quizQ(L, L.quiz[qi], qi);
     app.changed({ page: false });
   });
+  $('#hide-lesson').addEventListener('click', () => { $('#layout').classList.add('collapsed'); $('#show-lesson').hidden = false; });
   $('#reset-ch').addEventListener('click', () => {
     if (confirm('Recomeçar o capítulo? Suas alterações no laboratório serão desfeitas.')) app.openLesson(app.lessonIdx);
   });
@@ -70,6 +71,8 @@ export function updateMission() {
   box.innerHTML = `
     <h4>🎯 Missão</h4>
     <div>${L.mission.goal}</div>
+    ${L.mission.gui ? `<div class="gui-path">📍 <b>No painel:</b> ${L.mission.gui}</div>` : ''}
+    ${L.mission.solution ? '<div class="small muted" style="margin-top:6px">⌨️ Ou faça tudo pelo <b>CLI Console</b> (botão <code>&gt;_</code> no topo do painel).</div>' : ''}
     <ul class="tasks">${tasks.map((t) => `<li class="${t.done ? 'done' : ''}"><i>${t.done ? '✓' : ''}</i><span>${esc(t.text)}</span></li>`).join('')}</ul>
     ${L.mission.hints.slice(0, nHints).map((h) => `<div class="hint">💡 ${esc(h)}</div>`).join('')}
     <div class="mission-actions">

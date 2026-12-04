@@ -1,5 +1,5 @@
-// Terminal CLI (um por dispositivo), com histórico, Tab e dicas em português.
-import { app, $, esc } from './main.js';
+// CLI Console: um terminal por dispositivo, com histórico, Tab e dicas em português.
+import { app, $, esc, toast } from './main.js';
 import { VERSION } from '../core/cli.js';
 
 const history = [];
@@ -8,17 +8,13 @@ let hIdx = 0;
 function buf() { return (app.term[app.fw] ??= []); }
 function push(text, cls = '') { const b = buf(); b.push({ text, cls }); if (b.length > 800) b.splice(0, 200); }
 
-export function renderTerminal(page) {
+export function renderTerminal(container) {
   if (!buf().length) {
-    push(`${VERSION} — console de ${app.fw}`, 'd');
-    push('Digite "ajuda" (ou ?) a qualquer momento. Tab completa, ↑/↓ histórico.', 'd');
+    push(`${VERSION}`, 'd');
+    push(`Conectado em ${app.fw}. Digite "?" ou "ajuda". Tab completa, ↑/↓ histórico, Ctrl+L limpa.`, 'd');
     push('');
   }
-  page.innerHTML = `
-    <h2>⌨️ CLI — ${app.fw}</h2>
-    <p class="sub">A linha de comando no estilo FortiOS. Tudo que se faz no painel também se faz aqui (e vice-versa).</p>
-    <div class="term"><pre id="tout"></pre><form id="tform"><span id="tprompt"></span><input id="tin" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Comando" /></form></div>
-    <div class="term-help">Exemplos: <code>show firewall policy</code> · <code>config firewall address</code> · <code>get router info routing-table all</code> · <code>diagnose debug flow pc-joao google.com tcp 443</code> · <code>execute ping 8.8.8.8</code></div>`;
+  container.innerHTML = `<div class="term"><pre id="tout"></pre><form id="tform"><span id="tprompt"></span><input id="tin" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Comando" /></form></div>`;
   draw();
   const input = $('#tin');
   $('#tform').addEventListener('submit', (e) => {
@@ -59,25 +55,31 @@ export function execLine(line) {
   const wasTop = cli.depth === 0;
   push(cli.prompt() + line, 'c');
   const t = line.trim();
-  if (t === 'clear' || t === 'cls') { app.term[app.fw] = []; draw(); return; }
+  if (t === 'clear' || t === 'cls') { app.term[app.fw] = []; draw(); return false; }
   const r = cli.exec(line);
   if (r.out) push(r.out, r.error ? 'e' : '');
   if (r.hint) push(`💡 ${r.hint}`, 'h');
   if (wasTop && t) app.recordCmd(app.fw, t);
   draw();
-  app.changed({ page: false });
+  app.changed({ page: cli.depth === 0 });
+  return r.error;
 }
 
-/** "Digita" uma solução no CLI, linha a linha, trocando de dispositivo quando preciso. */
+/** "Digita" uma solução no CLI Console, trocando de dispositivo quando preciso. */
 export async function typeScript(solution) {
   for (const [fw, script] of Object.entries(solution)) {
-    app.setFw(fw);
-    app.go('cli');
+    if (app.fw !== fw) app.setFw(fw);
+    app.openConsole();
     for (const raw of script.split('\n')) {
       const line = raw.trim();
       if (!line) continue;
-      await new Promise((r) => setTimeout(r, 35));
-      execLine(line);
+      await new Promise((r) => setTimeout(r, 30));
+      const err = execLine(line);
+      if (err) {
+        toast('⚠️ A resposta oficial não encaixou na sua configuração (você criou algo com nome/número diferente). Ajuste pelo erro mostrado, ou use <b>↺ Recomeçar este capítulo</b> para voltar ao laboratório padrão.', 'err', 9000);
+        while (app.cli().depth) execLine('abort');
+        return;
+      }
     }
     while (app.cli().depth) execLine('end');
   }

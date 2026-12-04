@@ -1,23 +1,27 @@
-// Guarita — estado da aplicação, persistência e navegação.
+// Guarita — estado da aplicação, persistência e moldura do painel do equipamento.
 import { World } from '../core/world.js';
 import { Cli } from '../core/cli.js';
 import { createLab } from '../core/lab.js';
 import { LESSONS } from '../lessons/lessons.js';
 import { startState, applySetup, newCtx } from '../lessons/runner.js';
 import { renderLesson, updateMission } from './lesson.js';
-import { renderPage, NAV } from './pages.js';
+import { renderScreen, resetScreenState, MENU, TITLES } from './screens.js';
+import { renderTopology } from './topology.js';
+import { renderTerminal } from './terminal.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const KEY = 'guarita:v1';
+const KEY = 'guarita:v2';
+const PAGES = new Set(Object.keys(TITLES));
 
 export const app = {
   world: null,
   fw: 'FW-MATRIZ',
   mode: 'aula',
-  page: 'topologia',
+  view: 'gui',
+  page: 'dash-status',
   lessonIdx: 0,
   completed: new Set(),
   ctx: newCtx(),
@@ -26,14 +30,14 @@ export const app = {
   clis: {},
   term: { 'FW-MATRIZ': [], 'FW-FILIAL': [] },
   lastTrace: null,
-  labWorld: null,
+  consoleOpen: false,
 
   cli(fw = app.fw) {
     if (!app.clis[fw] || app.clis[fw].world !== app.world) app.clis[fw] = new Cli(app.world, fw);
     return app.clis[fw];
   },
 
-  /** Executa um roteiro de CLI (usado pelos formulários). Retorna { ok, out, hint, line }. */
+  /** Executa um roteiro de CLI (o painel inteiro grava por aqui). Desfaz tudo se uma linha falhar. */
   runScript(fw, script) {
     const backup = JSON.stringify(app.world.toJSON());
     const cli = new Cli(app.world, fw);
@@ -42,16 +46,15 @@ export const app = {
       if (!line) continue;
       const r = cli.exec(line);
       if (r.error) {
-        const restored = World.fromJSON(JSON.parse(backup));
-        app.world.fws = restored.fws;
+        app.world.fws = World.fromJSON(JSON.parse(backup)).fws;
         app.world.touch();
         return { ok: false, out: r.out, hint: r.hint, line };
       }
     }
     while (cli.depth) cli.exec('end');
-    app.ctx.cmds.push({ fw, line: script.split('\n')[0].trim() });
+    app.recordCmd(fw, script.split('\n')[0].trim());
     app.world.touch();
-    app.changed();
+    app.changed({ page: false });
     return { ok: true };
   },
 
@@ -61,31 +64,35 @@ export const app = {
   changed({ page = true } = {}) {
     app.world.touch();
     save();
-    if (page) renderPage();
+    if (page) renderStage();
     updateMission();
-    renderNavBadges();
+    refreshChrome();
   },
 
-  go(page) { app.page = page; save(); renderNav(); renderPage(); },
-  setFw(fw) { app.fw = fw; $('#fw').value = fw; save(); renderPage(); },
+  go(page) {
+    if (!PAGES.has(page)) return;
+    app.page = page;
+    app.view = 'gui';
+    resetScreenState();
+    save();
+    renderStage();
+  },
+  setFw(fw) { app.fw = fw; $('#fw').value = fw; resetScreenState(); save(); renderStage(); if (app.consoleOpen) renderConsole(); },
+  setView(v) { app.view = v; save(); renderStage(); },
 
-  /** Abre um capítulo. fresh=true monta o laboratório padrão daquele capítulo. */
   openLesson(i, { fresh = true } = {}) {
     app.lessonIdx = i;
-    if (fresh) {
-      app.world = startState(i);
-    } else {
-      applySetup(app.world, LESSONS[i]);
-      app.world.touch();
-    }
+    if (fresh) app.world = startState(i);
+    else { applySetup(app.world, LESSONS[i]); app.world.touch(); }
     app.clis = {};
     app.term = { 'FW-MATRIZ': [], 'FW-FILIAL': [] };
     app.lastTrace = null;
     app.hintsShown[LESSONS[i].id] = 0;
+    resetScreenState();
     save();
     renderLesson();
-    renderPage();
-    renderNavBadges();
+    renderStage();
+    if (app.consoleOpen) renderConsole();
     $('#lesson').scrollTop = 0;
   },
 
@@ -94,24 +101,26 @@ export const app = {
     app.clis = {};
     app.term = { 'FW-MATRIZ': [], 'FW-FILIAL': [] };
     app.lastTrace = null;
+    resetScreenState();
     app.changed();
     if (app.mode === 'aula') renderLesson();
   },
 
   setMode(mode) {
     if (mode === app.mode) return;
-    // cada modo tem o seu laboratório
     if (mode === 'lab') { app.aulaWorld = app.world; app.world = app.labWorld ?? createLab(); }
     else { app.labWorld = app.world; app.world = app.aulaWorld ?? startState(app.lessonIdx); }
     app.mode = mode;
     app.clis = {};
-    $$('.mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+    resetScreenState();
+    $$('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     $('#layout').classList.toggle('lab', mode === 'lab');
     save();
     renderLesson();
-    renderPage();
-    renderNavBadges();
+    renderStage();
   },
+
+  openConsole() { app.consoleOpen = true; renderConsole(); },
 };
 
 // ---------------------------------------------------------------- toast e modal
@@ -125,54 +134,100 @@ export function toast(html, kind = 'ok', ms = 4200) {
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 export function openModal(html) {
-  const fresh = document.createElement('div'); // elemento novo = nenhum listener antigo sobrando
+  const fresh = document.createElement('div');
   fresh.className = 'modal-box'; fresh.id = 'modal-box'; fresh.innerHTML = html;
   $('#modal-box').replaceWith(fresh);
   $('#modal').hidden = false;
   return fresh;
 }
-export function closeModal() { $('#modal').hidden = true; $('#modal-box').innerHTML = ''; }
+export function closeModal() { $('#modal').hidden = true; }
 $('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(); document.querySelector('.picker')?.remove(); }
+});
 
-// ---------------------------------------------------------------- navegação
-function renderNav() {
-  let html = '';
-  for (const group of NAV) {
-    html += `<h4>${group.title}</h4>`;
-    for (const it of group.items) html += `<button data-page="${it.id}" class="${app.page === it.id ? 'on' : ''}">${it.icon} ${it.label}<span class="badge" data-badge="${it.id}" hidden></span></button>`;
+// ---------------------------------------------------------------- moldura do equipamento
+const openGroups = new Set(['Dashboard', 'Network', 'Policy & Objects']);
+
+function renderStage() {
+  const stage = $('#stage');
+  $$('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === app.view));
+  document.querySelector('.picker')?.remove();
+  if (app.view === 'map') {
+    stage.innerHTML = '<div class="map-page" id="mapwrap"></div>';
+    renderTopology($('#mapwrap'));
+    return;
   }
-  $('#nav').innerHTML = html;
-  renderNavBadges();
+  const group = MENU.find((g) => g.items.some(([id]) => id === app.page));
+  if (group) openGroups.add(group.label);
+  const host = esc(app.world.cfg(app.fw)['system global'].f.hostname ?? app.fw);
+  stage.innerHTML = `<div class="fg">
+    <div class="fg-top"><span class="fg-burger">☰</span><span class="fg-logo">⛨</span><span class="fg-host">${host}</span>
+      <span class="fg-crumb">${esc(group?.label ?? '')} › ${esc(TITLES[app.page] ?? '')}</span>
+      <div class="fg-right"><button class="fg-ic" id="cli-btn" title="CLI Console">&gt;_</button><button class="fg-ic" title="Notificações">🔔<i class="fg-dot" hidden></i></button><span class="fg-user">👤 admin ▾</span></div></div>
+    <div class="fg-body"><nav class="fg-menu">${MENU.map((g) => `<div class="fg-grp ${openGroups.has(g.label) ? 'open' : ''}"><button class="fg-gh" data-grp="${esc(g.label)}"><span class="gi">${g.icon}</span>${esc(g.label)}<span class="car">›</span></button>
+      <div class="fg-items">${g.items.map(([id, label, off]) => `<button class="fg-it ${id === app.page ? 'on' : ''} ${off ? 'off' : ''}" data-go="${id}" ${off ? 'title="Existe no equipamento real; não simulado aqui"' : ''}>${esc(label)}</button>`).join('')}</div></div>`).join('')}</nav>
+      <main class="fg-content" id="page"></main></div></div>`;
+  renderScreen();
+  refreshChrome();
 }
-function renderNavBadges() {
-  const b = $('[data-badge="vpn"]');
-  if (!b || !app.world) return;
-  const down = app.world.tunnels().filter((t) => t.fw === app.fw && !t.up).length;
-  b.hidden = !down; b.textContent = down;
+
+function refreshChrome() {
+  const dot = $('.fg-dot');
+  if (dot && app.world) dot.hidden = !app.world.tunnels().some((t) => t.fw === app.fw && !t.up);
 }
-$('#nav').addEventListener('click', (e) => { const b = e.target.closest('[data-page]'); if (b) app.go(b.dataset.page); });
+
+$('#stage').addEventListener('click', (e) => {
+  const g = e.target.closest('[data-grp]');
+  if (g) { const l = g.dataset.grp; if (openGroups.has(l)) openGroups.delete(l); else openGroups.add(l); g.parentElement.classList.toggle('open'); return; }
+  const it = e.target.closest('[data-go]');
+  if (it) {
+    if (it.classList.contains('off')) { toast(`"${esc(it.textContent)}" existe no equipamento real, mas não é simulado no laboratório.`, 'ok'); return; }
+    app.go(it.dataset.go);
+    return;
+  }
+  if (e.target.closest('#cli-btn')) { app.consoleOpen ? closeConsole() : app.openConsole(); }
+});
+
+// ---------------------------------------------------------------- CLI Console (janela flutuante)
+function renderConsole() {
+  const c = $('#console');
+  c.hidden = false;
+  c.innerHTML = `<div class="con-head"><b>&gt;_ CLI Console</b><span class="mut">${esc(app.fw)}</span><button data-con="max" title="Maximizar">⤢</button><button data-con="close" title="Fechar">✕</button></div><div class="con-body" id="con-body"></div>`;
+  renderTerminal($('#con-body'));
+}
+function closeConsole() { app.consoleOpen = false; $('#console').hidden = true; }
+$('#console').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-con]');
+  if (!b) return;
+  if (b.dataset.con === 'close') closeConsole();
+  if (b.dataset.con === 'max') $('#console').classList.toggle('max');
+});
+
+$('#show-lesson').addEventListener('click', () => { $('#layout').classList.remove('collapsed'); $('#show-lesson').hidden = true; });
+
+// ---------------------------------------------------------------- topo
 $('#fw').addEventListener('change', (e) => app.setFw(e.target.value));
-$$('.mode button').forEach((b) => b.addEventListener('click', () => app.setMode(b.dataset.mode)));
+$$('[data-mode]').forEach((b) => b.addEventListener('click', () => app.setMode(b.dataset.mode)));
+$$('[data-view]').forEach((b) => b.addEventListener('click', () => app.setView(b.dataset.view)));
 
 // ---------------------------------------------------------------- persistência
 function save() {
   try {
-    const data = {
-      mode: app.mode, fw: app.fw, page: app.page, lessonIdx: app.lessonIdx,
+    localStorage.setItem(KEY, JSON.stringify({
+      mode: app.mode, fw: app.fw, page: app.page, view: app.view, lessonIdx: app.lessonIdx,
       completed: [...app.completed], quizAnswers: app.quizAnswers,
       ctx: { cmds: app.ctx.cmds.slice(-200), traces: app.ctx.traces.slice(-100), quizDone: [...app.ctx.quizDone] },
       world: app.world?.toJSON(),
       other: (app.mode === 'lab' ? app.aulaWorld : app.labWorld)?.toJSON() ?? null,
-    };
-    localStorage.setItem(KEY, JSON.stringify(data));
-  } catch { /* armazenamento indisponível: segue em memória */ }
+    }));
+  } catch { /* sem armazenamento: segue em memória */ }
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!d?.world) return false;
-    Object.assign(app, { mode: d.mode ?? 'aula', fw: d.fw ?? 'FW-MATRIZ', page: d.page ?? 'topologia', lessonIdx: Math.min(d.lessonIdx ?? 0, LESSONS.length - 1), quizAnswers: d.quizAnswers ?? {} });
+    Object.assign(app, { mode: d.mode ?? 'aula', fw: d.fw ?? 'FW-MATRIZ', page: PAGES.has(d.page) ? d.page : 'dash-status', view: d.view ?? 'gui', lessonIdx: Math.min(d.lessonIdx ?? 0, LESSONS.length - 1), quizAnswers: d.quizAnswers ?? {} });
     app.completed = new Set(d.completed ?? []);
     app.ctx = { cmds: d.ctx?.cmds ?? [], traces: d.ctx?.traces ?? [], quizDone: new Set(d.ctx?.quizDone ?? []) };
     app.world = World.fromJSON(d.world);
@@ -186,13 +241,10 @@ export function wipeProgress() {
 }
 
 // ---------------------------------------------------------------- boot
-if (!load()) {
-  app.world = startState(0);
-}
+if (!load()) app.world = startState(0);
 $('#fw').value = app.fw;
-$$('.mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === app.mode));
+$$('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === app.mode));
 $('#layout').classList.toggle('lab', app.mode === 'lab');
-renderNav();
 renderLesson();
-renderPage();
+renderStage();
 window.guarita = app;
