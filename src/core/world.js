@@ -488,6 +488,8 @@ export class World {
       const t = this.tunnelState(fw, outIf);
       if (!t.up) { step(fw, false, `Túnel ${outIf} DOWN`, `O pacote deveria entrar na VPN, mas o túnel não está de pé: ${t.error}.`); return done(false, 'Túnel VPN fora do ar'); }
       const sel = t.phase2.find((p) => p.up && inSubnet(pkt.src, p.src) && inSubnet(pkt.dst, p.dst));
+      const downSel = !sel && t.phase2.find((p) => !p.up && inSubnet(pkt.src, p.src) && inSubnet(pkt.dst, p.dst));
+      if (downSel) { step(fw, false, `Phase 2 "${downSel.name}" está DOWN`, `Existe o selector ${fmtSel(downSel.src)} → ${fmtSel(downSel.dst)} para este tráfego, mas ele não subiu: ${downSel.error}. ${downSel.hint ?? ''}`); return done(false, 'Phase 2 Selector DOWN'); }
       if (!sel) { step(fw, false, 'Fora das redes da fase 2', `O túnel está UP, mas ${pkt.src} → ${pkt.dst} não está entre as redes da fase 2 (${t.phase2.map((p) => `${fmtSel(p.src)} → ${fmtSel(p.dst)}`).join('; ')}).`); return done(false, 'Tráfego fora do seletor da fase 2'); }
       dbg('ipsecdev_hard_start_xmit', `enter IPsec interface-${outIf}`);
       dbg('esp_output4', `IPsec encrypt/auth (${t.proposal}), and send to ${t.peerIp} with source ${t.myIp}`);
