@@ -198,3 +198,55 @@ end`);
   assert.ok(f.some((x) => /libera TUDO/.test(x.title)));
   assert.ok(f.some((x) => /Administração/.test(x.title)));
 });
+
+test('Virtual IP: publica só a porta encaminhada, e a DMZ não entra na LAN', () => {
+  const w = lab();
+  assert.match(w.trace({ from: 'cliente-externo', to: 'srv-web', port: 443 }).verdict, /privado/);
+  runOn(w, 'FW-MATRIZ', `config system interface
+edit "port3"
+set role dmz
+set ip 172.16.50.1/24
+next
+end
+config firewall vip
+edit "vip-loja"
+set extintf "port1"
+set extip 203.0.113.10
+set mappedip 172.16.50.10
+set portforward enable
+set extport 443
+set mappedport 443
+next
+end`);
+  assert.equal(w.trace({ from: 'cliente-externo', to: '203.0.113.10', port: 443 }).policyid, 0, 'sem política, a Implicit Deny barra');
+  runOn(w, 'FW-MATRIZ', 'config firewall policy\nedit 10\nset srcintf "port1"\nset dstintf "port3"\nset srcaddr "all"\nset dstaddr "vip-loja"\nset service "HTTPS"\nset action accept\nnext\nend');
+  const t = w.trace({ from: 'cliente-externo', to: '203.0.113.10', port: 443 });
+  assert.equal(t.ok, true);
+  assert.ok(t.steps.some((s) => /Virtual IP/.test(s.title)));
+  assert.equal(w.trace({ from: 'cliente-externo', to: '203.0.113.10', port: 22 }).ok, false);
+  assert.equal(w.trace({ from: 'srv-web', to: 'pc-joao', proto: 'icmp' }).ok, false);
+});
+
+test('Trusted hosts restringem o acesso ao painel; senha vazia é Critical', () => {
+  const w = lab();
+  assert.ok(analyze(w, 'FW-MATRIZ').some((f) => /sem senha/.test(f.title) && f.level === 'erro'));
+  assert.equal(w.trace({ from: 'pc-joao', to: '192.168.10.1', port: 443 }).ok, true);
+  runOn(w, 'FW-MATRIZ', 'config system admin\nedit "admin"\nset password "Segura@123"\nset trusthost1 192.168.10.50/32\nnext\nend');
+  assert.match(w.trace({ from: 'pc-joao', to: '192.168.10.1', port: 443 }).verdict, /Trusted Hosts/);
+  assert.ok(!analyze(w, 'FW-MATRIZ').some((f) => /sem senha/.test(f.title)));
+});
+
+test('Backup e restore devolvem a mesma configuração (inclusive senhas cifradas)', async () => {
+  const { backupText, showAll } = await import('../src/core/config.js');
+  const w = lab();
+  runOn(w, 'FW-MATRIZ', 'config system admin\nedit "admin"\nset password "S3nha \\"forte\\""\nnext\nend\nconfig firewall address\nedit "x y"\nset subnet 10.9.9.0/24\nset comment "com espaço"\nnext\nend');
+  const txt = backupText(w.cfg('FW-MATRIZ'), 'FW-MATRIZ');
+  assert.ok(!txt.includes('forte'), 'senha não aparece em texto puro');
+  const w2 = lab();
+  const r = w2.restore('FW-MATRIZ', txt);
+  assert.equal(r.ok, true, r.out);
+  assert.equal(showAll(w2.cfg('FW-MATRIZ')), showAll(w.cfg('FW-MATRIZ')));
+  assert.equal(w2.cfg('FW-MATRIZ')['system admin'].items.admin.f.password, 'S3nha "forte"');
+  assert.equal(w2.restore('FW-MATRIZ', 'config firewall policy\nedit 1\nset srcaddr "nao-existe"\nnext\nend').ok, false, 'restore inválido não altera nada');
+  assert.equal(showAll(w2.cfg('FW-MATRIZ')), showAll(w.cfg('FW-MATRIZ')));
+});

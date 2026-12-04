@@ -2,6 +2,196 @@
 // Ficam separados do texto da aula para o texto poder mudar sem mexer no que é testado.
 
 export const SCRIPTS = {
+  "camadas": {},
+  "portas": {},
+  "switch": {},
+  "dns": {},
+  "roteamento": {
+    setup: {
+      "FW-MATRIZ": `config router static
+    delete 1
+end`,
+    },
+    solution: {
+      "FW-MATRIZ": `config router static
+    edit 1
+        set dst 0.0.0.0 0.0.0.0
+        set gateway 203.0.113.1
+        set device "port1"
+        set comment "rota padrão para o provedor"
+    next
+end
+execute ping 8.8.8.8`,
+    },
+  },
+  "vip": {
+    solution: {
+      "FW-MATRIZ": `config system interface
+    edit "port3"
+        set alias "dmz"
+        set role dmz
+        set ip 172.16.50.1 255.255.255.0
+        set allowaccess ping
+    next
+end
+config firewall vip
+    edit "vip-loja"
+        set extintf "port1"
+        set extip 203.0.113.10
+        set mappedip 172.16.50.10
+        set portforward enable
+        set protocol tcp
+        set extport 443
+        set mappedport 443
+        set comment "loja online"
+    next
+end
+config firewall policy
+    edit 10
+        set name "internet-loja"
+        set srcintf "port1"
+        set dstintf "port3"
+        set srcaddr "all"
+        set dstaddr "vip-loja"
+        set action accept
+        set service "HTTPS"
+        set logtraffic all
+    next
+end`,
+    },
+  },
+  "admin": {
+    setup: {
+      "FW-MATRIZ": `diagnose debug flow pc-joao google.com tcp 443
+diagnose debug flow pc-ana banco.com.br tcp 443
+diagnose debug flow pc-maria apostavip.bet tcp 443
+diagnose debug flow pc-joao youtube.com tcp 443
+diagnose debug flow pc-ana google.com tcp 443`,
+    },
+    solution: {
+      "FW-MATRIZ": `config system admin
+    edit "admin"
+        set password "Cafe@Admin2026"
+        set trusthost1 192.168.10.50 255.255.255.255
+    next
+    edit "suporte"
+        set accprofile read_only
+        set password "Suporte@2026"
+        set trusthost1 192.168.10.50 255.255.255.255
+        set comments "estagiario: so consulta"
+    next
+end
+execute backup config tftp`,
+    },
+  },
+  "final": {
+    solution: {
+      "FW-FILIAL": `config system interface
+    edit "visitantes"
+        set type vlan
+        set interface "port2"
+        set vlanid 40
+        set ip 10.20.40.1 255.255.255.0
+        set allowaccess ping
+        set role lan
+    next
+end
+config system dhcp server
+    edit 2
+        set interface "visitantes"
+        set default-gateway 10.20.40.1
+        set netmask 255.255.255.0
+        set dns-server1 8.8.8.8
+        config ip-range
+            edit 1
+                set start-ip 10.20.40.100
+                set end-ip 10.20.40.200
+            next
+        end
+    next
+end
+config firewall address
+    edit "rede-visitantes"
+        set subnet 10.20.40.0 255.255.255.0
+    next
+end
+config webfilter profile
+    edit "visitantes"
+        config ftgd-wf
+            config filters
+                edit 1
+                    set category 2
+                    set action block
+                next
+                edit 2
+                    set category 3
+                    set action block
+                next
+                edit 3
+                    set category 14
+                    set action block
+                next
+                edit 4
+                    set category 15
+                    set action block
+                next
+                edit 5
+                    set category 16
+                    set action block
+                next
+            end
+        end
+    next
+    edit "filial"
+        config ftgd-wf
+            config filters
+                edit 1
+                    set category 3
+                    set action block
+                next
+                edit 2
+                    set category 5
+                    set action block
+                next
+                edit 3
+                    set category 14
+                    set action block
+                next
+                edit 4
+                    set category 15
+                    set action block
+                next
+            end
+        end
+    next
+end
+config firewall policy
+    edit 5
+        set name "visitantes-internet"
+        set srcintf "visitantes"
+        set dstintf "port1"
+        set srcaddr "rede-visitantes"
+        set dstaddr "all"
+        set service "HTTP" "HTTPS" "DNS"
+        set action accept
+        set nat enable
+        set utm-status enable
+        set webfilter-profile "visitantes"
+        set logtraffic all
+    next
+    edit 1
+        set utm-status enable
+        set webfilter-profile "filial"
+    next
+end
+config system admin
+    edit "admin"
+        set password "Filial@Rio2026"
+        set trusthost1 192.168.20.0 255.255.255.0
+    next
+end`,
+    },
+  },
   "rede": {
   },
   "mascara": {

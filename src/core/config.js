@@ -29,6 +29,8 @@ export function newConfig(hostname = 'FW') {
     e.f.type = 'physical';
     putEntry(cfg['system interface'], p, e);
   }
+  const adm = makeEntry(SCHEMA['system admin']);
+  putEntry(cfg['system admin'], 'admin', adm);
   const all = makeEntry(SCHEMA['firewall address']);
   putEntry(cfg['firewall address'], 'all', all);
   for (const [name, f] of Object.entries(BUILTIN_SERVICES)) {
@@ -79,7 +81,14 @@ export function parseValue(cfg, fieldDef, tokens, fieldName) {
   const joined = tokens.join(' ');
   if (!tokens.length) throw new ConfigError(['command parse error before \'set\'', 'Command fail. Return code -61'], `Faltou o valor de "${fieldName}".`);
   switch (t) {
-    case 'string': case 'password': return joined;
+    case 'string': return joined;
+    case 'password': {
+      // backups guardam a senha como "ENC GRT:<base64>"
+      if (tokens[0] === 'ENC' && /^GRT:/.test(tokens[1] ?? '')) {
+        try { return decodeURIComponent(escape(atob(tokens[1].slice(4)))); } catch { throw parseErr(tokens[1], 'Senha cifrada inválida no backup.'); }
+      }
+      return joined;
+    }
     case 'int': {
       if (!/^\d+$/.test(joined)) throw parseErr(tokens[0], `"${fieldName}" precisa ser um número.`);
       const n = Number(joined);
@@ -219,10 +228,12 @@ export function usages(cfg, path, key) {
 }
 
 // ---------------------------------------------------------------- formatação "show"
+let BACKUP = false;
 function fmtValue(def, v) {
-  const q = (s) => `"${s}"`;
+  const q = (s) => `"${String(s).replace(/"/g, '\\"')}"`;
   switch (def.type) {
-    case 'string': case 'password': return def.type === 'password' ? 'ENC XXXXXXXXXXXXXXXX' : q(v);
+    case 'string': return q(v);
+    case 'password': return BACKUP ? `ENC GRT:${btoa(unescape(encodeURIComponent(v)))}` : 'ENC XXXXXXXXXXXXXXXX';
     case 'ref': return def.multi ? v.map(q).join(' ') : q(v);
     case 'enums': case 'portrange': case 'macs': return v.join(' ');
     default: return String(v);
@@ -275,6 +286,15 @@ export function showPath(cfg, path, { full = false, key = null, skipBuiltins = t
 
 export function showAll(cfg) {
   return Object.keys(SCHEMA).map((p) => showPath(cfg, p)).filter((s) => s.split('\n').length > 2).join('\n');
+}
+
+/** Arquivo de backup: a configuração inteira, com as senhas cifradas (restaurável). */
+export function backupText(cfg, hostname) {
+  BACKUP = true;
+  try {
+    const head = `#config-version=GRT60F-7.4.2-sim:opmode=0:vdom=0\n#conf_file_ver=1\n#hostname=${hostname}\n`;
+    return head + showAll(cfg) + '\n';
+  } finally { BACKUP = false; }
 }
 
 export { NetError, toFortiMask };

@@ -8,11 +8,17 @@ test('cada capítulo tem conteúdo, quiz válido e missão', () => {
   for (const l of LESSONS) {
     assert.ok(!ids.has(l.id), `id repetido ${l.id}`);
     ids.add(l.id);
-    assert.ok(l.content.length > 300, l.id);
+    assert.ok(l.pages.length >= 2, `${l.id}: páginas`);
+    for (const pg of l.pages) {
+      assert.ok(pg.title && pg.html.length > 200, `${l.id}: página "${pg.title}"`);
+      if (pg.check) assert.ok(pg.check.answer < pg.check.options.length, `${l.id}: check`);
+    }
     for (const q of l.quiz ?? []) assert.ok(q.answer >= 0 && q.answer < q.options.length, `${l.id}: ${q.q}`);
     assert.ok(l.mission.tasks.length >= 2, l.id);
+    assert.ok(l.quiz.length >= 1 || l.mission.scored, `${l.id}: quiz`);
     assert.ok(l.mission.hints.length >= 1, l.id);
-    assert.ok(l.mission.steps?.length >= 2, `${l.id}: passo a passo no painel`);
+    if (!l.mission.scored) assert.ok(l.mission.steps?.length >= 2, `${l.id}: passo a passo no painel`);
+    else assert.equal(l.mission.tasks.reduce((s, t) => s + t.points, 0), 100, 'projeto final soma 100 pontos');
   }
 });
 
@@ -26,10 +32,7 @@ for (const [i, lesson] of LESSONS.entries()) {
     const before = checkMission(lesson, w, ctx);
     if (!lesson.mission.explore) assert.ok(before.some((t) => !t.done), 'a missão não pode começar resolvida');
     applySolution(w, lesson, ctx);
-    if (lesson.mission.explore) {
-      ctx.traces.push({ from: 'pc-joao', to: 'pc-maria' }, { from: 'pc-joao', to: 'google.com' });
-      ctx.cmds.push({ fw: 'FW-MATRIZ', line: 'get router info routing-table all' }, { fw: 'FW-MATRIZ', line: 'gui:pol-policy' }, { fw: 'FW-MATRIZ', line: 'gui:net-routes' });
-    }
+    for (const t of lesson.mission.tasks) t.simulate?.(ctx);
     const after = checkMission(lesson, w, ctx);
     assert.deepEqual(after.filter((t) => !t.done).map((t) => t.text), []);
   });
@@ -39,4 +42,9 @@ test('quiz não respondido impede concluir capítulo teórico', () => {
   const w = startState(0);
   const ctx = newCtx();
   assert.equal(checkMission(LESSONS[0], w, ctx)[0].done, false);
+});
+
+test('20 capítulos em 7 módulos, com ids únicos', () => {
+  assert.equal(LESSONS.length, 20);
+  assert.equal(new Set(LESSONS.map((l) => l.module)).size, 7);
 });

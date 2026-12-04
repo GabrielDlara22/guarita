@@ -6,11 +6,11 @@
 
 **Aprenda firewall do zero, num firewall de verdade.**
 
-Um firewall de nova geração simulado no navegador, com **o painel e a CLI organizados como os do equipamento real**: mesmos menus, mesmas telas, mesmos formulários e a mesma sintaxe de comandos. Tudo vem acompanhado de uma **aula interativa de 12 capítulos**, que começa em "o que é um IP" e vai até derrubar e consertar uma VPN entre matriz e filial.
+Um firewall de nova geração simulado no navegador, com **o painel e a CLI organizados como os do equipamento real**: mesmos menus, mesmas telas, mesmos formulários e a mesma sintaxe de comandos. Tudo vem acompanhado de uma **aula interativa de 20 capítulos**, que começa em "o que é um IP" e termina num projeto final com nota.
 
 [![CI](https://github.com/GabrielDlara22/guarita/actions/workflows/deploy.yml/badge.svg)](https://github.com/GabrielDlara22/guarita/actions)
 ![zero dependências](https://img.shields.io/badge/depend%C3%AAncias-0-f5b301)
-![testes](https://img.shields.io/badge/testes-41-3ddc97)
+![testes](https://img.shields.io/badge/testes-53-3ddc97)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-5aa9ff)
 
 ### [▶ Abrir a aula](https://gabrieldlara22.github.io/guarita)
@@ -32,22 +32,19 @@ O Guarita resolve isso com duas coisas juntas:
 
 ## A aula
 
-| # | Capítulo | O que você faz no laboratório |
-|---|---|---|
-| 1 | 🌐 O que é uma rede e um IP | Manda o primeiro pacote e vê a "política 0" barrando a internet |
-| 2 | 🧮 Máscara, rede e CIDR | Calculadora com os bits coloridos, tabela de rotas |
-| 3 | 🏷️ MAC, DHCP e ARP | Descobre o MAC na tabela ARP e fixa o IP do notebook do diretor |
-| 4 | 🧱 VLANs | Cria a VLAN 30 do Financeiro, com DHCP e reserva da impressora |
-| 5 | 📜 Políticas | Libera a internet com o mínimo necessário (e cai na pegadinha do DNS) |
-| 6 | 🖨️ Menor privilégio | Deixa o Comercial imprimir no Financeiro, **só** na porta 9100 |
-| 7 | 🛡️ Web Filter | Bloqueia redes sociais, streaming, apostas e phishing |
-| 8 | 🔓 Liberar o que está bloqueado | Exceção por MAC + lista de URL + **ordem das regras** (`move 4 before 1`) |
-| 9 | 📱 Application Control | Bloqueia P2P, jogos e proxies anônimos |
-| 10 | 🔐 VPN IPsec | Usa o IPsec Wizard, descobre o que o técnico do Rio errou e endurece a criptografia |
-| 11 | 🔎 Troubleshooting | Resolve um chamado real com Policy Lookup e `diagnose debug flow`: Phase 2 Selector, rota de volta e política nos dois lados |
-| 12 | 🧑‍⚖️ Security Rating | Limpa a bagunça do estagiário (política any→any e painel exposto na internet) |
+São **20 capítulos em 7 módulos**. Cada capítulo é dividido em **páginas curtas**: o conceito, por que ele existe, um exemplo do mundo real, como fica no painel, os erros mais comuns. No meio das páginas há perguntinhas "🤔 Pare e pense" e componentes interativos: calculadora de rede com os bits coloridos, anatomia de um pacote por camadas, o aperto de mão do TCP, uma consulta DNS passo a passo e um simulador de "qual rota vence". No fim de cada capítulo vêm um teste rápido e uma **missão prática corrigida automaticamente**.
 
-Cada missão traz o **passo a passo no painel**, com os nomes exatos dos menus, botões e campos (ex.: *Network › Interfaces › Create New → Type VLAN → VLAN ID 30*), e também o caminho pelo CLI. Ela tem dicas progressivas e o botão **"Digitar a resposta no CLI"**, que executa a solução comando por comando.
+| Módulo | Capítulos | Na prática |
+|---|---|---|
+| **1 · Fundamentos de rede** | O que é rede e IP · Máscara e CIDR · Camadas · TCP, UDP e portas · Switch, MAC e ARP · DNS · Rotas | descobrir portas abertas de um servidor, achar o MAC de uma máquina, recriar a rota padrão que "sumiu" |
+| **2 · Firewall na prática** | DHCP e reserva por MAC · VLANs · Políticas e NAT · Menor privilégio | separar o Financeiro numa VLAN, liberar a internet só com o necessário, deixar o Comercial imprimir no Financeiro (e só imprimir) |
+| **3 · Segurança de conteúdo** | Web Filter · Exceções e ordem das políticas · Application Control | bloquear categorias, liberar YouTube só para o Marketing (pelo MAC), bloquear torrent e proxies |
+| **4 · Publicando serviços** | DMZ e Virtual IP | publicar a loja online para a internet só em HTTPS, com o servidor isolado numa DMZ |
+| **5 · VPN** | VPN IPsec · Troubleshooting | IPsec Wizard, descobrir o erro do "técnico do Rio" e resolver um chamado real nos dois firewalls |
+| **6 · Administração e segurança** | Contas, trusted hosts, backup e logs · Security Rating | proteger o painel, fazer backup/restore e investigar nos logs quem tentou acessar um site proibido |
+| **7 · Projeto final** | O Wi-Fi de visitantes da filial | **sem passo a passo**, com nota de 0 a 100 (cada dica custa pontos) |
+
+Cada missão traz o **passo a passo no painel**, com os nomes exatos dos menus, botões e campos (ex.: *Network › Interfaces › Create New → Type VLAN → VLAN ID 30*), e também o caminho pelo CLI. Há dicas progressivas e o botão **"Digitar a resposta no CLI"**, que executa a solução comando por comando.
 
 ## O painel: igual ao do equipamento
 
@@ -59,10 +56,12 @@ A ideia é que quem treina aqui saiba usar o firewall de verdade no primeiro dia
 | **Network › Interfaces** | Lista agrupada (VLANs dentro da porta física), *Edit Interface* com Role, IP/Netmask, Administrative Access e **DHCP Server** com faixas, gateway, DNS e *IP address assignment rules* (reserva por MAC) |
 | **Network › Static Routes** | Destination, Gateway Address, Interface, Administrative Distance, Status |
 | **Policy & Objects › Firewall Policy** | Tabela *By Sequence* com From/To/Source/Destination/Schedule/Service/Action/NAT/Security Profiles/Log, **arrastar para reordenar**, **Policy Lookup** e o formulário *New Policy* com o painel lateral *Select Entries* |
-| **Policy & Objects › Addresses / Services** | Subnet, IP Range, FQDN e **Device (MAC Address)**; grupos; serviços com portas TCP/UDP |
+| **Policy & Objects › Addresses / Services / Virtual IPs** | Subnet, IP Range, FQDN e **Device (MAC Address)**; grupos; serviços com portas TCP/UDP; Virtual IP com Port Forwarding (DNAT) |
 | **Security Profiles › Web Filter** | *Category Based Filter* (Allow/Monitor/Block por categoria) e *Static URL Filter* (Exempt/Allow/Block) |
 | **Security Profiles › Application Control** | Ação por categoria e *Application Overrides* |
 | **VPN › IPsec Wizard / IPsec Tunnels** | Assistente *Site to Site* que cria fase 1, fase 2, objetos, rota e políticas, como o real; edição *Custom* com Network, Authentication, Phase 1 Proposal, DH e Phase 2 Selectors |
+| **System › Administrators** | Contas com perfil (super_admin, read_only), senha e **Trusted Hosts** |
+| **admin ▾ › Configuration** | **Backup** (arquivo .conf com senhas cifradas) e **Restore** |
 | **Security Fabric › Security Rating** | Auditoria automática com severidade |
 | **Log & Report › Forward Traffic** | Logs com *Log Details* |
 | **CLI Console** (`>_`) | Janela flutuante com o CLI, como no equipamento |
@@ -84,7 +83,11 @@ Os menus que existem no equipamento mas não são simulados (AntiVirus, SD-WAN, 
 </tr>
 <tr>
 <td><img src="docs/cli.jpg" alt="CLI Console" /><br><sub>CLI Console com <code>diagnose debug flow</code></sub></td>
-<td><img src="docs/mapa.jpg" alt="Mapa da rede" /><br><sub>Ferramenta extra do laboratório: o mapa mostra o pacote viajando e explica cada decisão</sub></td>
+<td><img src="docs/mapa.jpg" alt="Mapa da rede" /><br><sub>Ferramenta extra do laboratório: o mapa mostra o pacote viajando (aqui, um cliente na internet chegando à loja pela DMZ)</sub></td>
+</tr>
+<tr>
+<td><img src="docs/vip.jpg" alt="Virtual IP" /><br><sub><i>New Virtual IP</i> com Port Forwarding</sub></td>
+<td><img src="docs/aula.jpg" alt="Aula em páginas" /><br><sub>Aula em páginas com componentes interativos (anatomia de um pacote)</sub></td>
 </tr>
 </table>
 
@@ -136,7 +139,7 @@ Zero dependências. Só precisa de Node 18+:
 git clone https://github.com/GabrielDlara22/guarita.git
 cd guarita
 npm start     # http://localhost:5173
-npm test      # 41 testes
+npm test      # 53 testes
 ```
 
 O progresso fica salvo no navegador (localStorage).
@@ -169,7 +172,7 @@ flowchart LR
 | `src/core/cli.js` | Interpretador com pilha de contextos (`config` → `edit` → `config` aninhado), diagnósticos e autocompletar |
 | `src/core/world.js` | DHCP com reservas, roteamento por prefixo mais longo, busca de política, filtro web/aplicação, NAT, negociação IKE fase 1/2 e o rastreio de pacotes passo a passo |
 | `src/core/analyzer.js` | Auditoria: regras sombreadas, any→any, saída sem NAT ou sem UTM, painel exposto na WAN, VPN fraca, DHCP fora da rede, objetos sem uso |
-| `src/lessons/` | Os 12 capítulos (texto, quiz, missão, caminho no painel, dicas e solução) e o corretor |
+| `src/lessons/` | Os 20 capítulos em 7 módulos (páginas, perguntas, quiz, missão com passo a passo no painel, dicas e solução) e o corretor |
 | `src/ui/screens.js` | As telas do painel (Dashboard, Network, Policy & Objects, Security Profiles, VPN, Log & Report…) |
 
 O painel não escreve na configuração diretamente: cada formulário (e o IPsec Wizard) **gera comandos de CLI** e os executa. Assim existe um único caminho de validação, e o aluno sempre vê o comando equivalente.
@@ -182,8 +185,8 @@ npm test
 
 - **IP:** conversões, máscaras, calculadora, classificação e um teste de propriedade com 400 faixas aleatórias convertidas em CIDRs: os blocos são contíguos, alinhados e cobrem exatamente a faixa.
 - **CLI:** contextos, prompts, abreviações, `abort`, erros no formato do equipamento, validações (IP sobreposto, VLAN duplicada, campos obrigatórios), proteção contra apagar objeto em uso, `move`, autocompletar.
-- **Simulação:** DHCP e reservas, APIPA, *implicit deny*, primeira regra que casa, dependência do DNS, NAT, filtro web com exceção, IP privado na internet. Na VPN, **cada parâmetro errado** (senha, criptografia, seletor de fase 2, IP remoto) derruba o túnel com o motivo certo.
-- **Aula:** para **cada um dos 12 capítulos**, monta o estado inicial a partir dos capítulos anteriores, confirma que a missão começa não resolvida, aplica a resposta oficial e confirma que todas as tarefas passam. Se uma mudança no simulador quebrar a aula, o teste acusa.
+- **Simulação:** DHCP e reservas, APIPA, *implicit deny*, primeira regra que casa, dependência do DNS, NAT, filtro web com exceção, IP privado na internet, Virtual IP/DMZ, trusted hosts e backup → restore idêntico (com senhas cifradas). Na VPN, **cada parâmetro errado** (senha, criptografia, seletor de fase 2, IP remoto) derruba o túnel com o motivo certo.
+- **Aula:** para **cada um dos 20 capítulos**, monta o estado inicial a partir dos capítulos anteriores, confirma que a missão começa não resolvida, aplica a resposta oficial e confirma que todas as tarefas passam. Se uma mudança no simulador quebrar a aula, o teste acusa.
 
 ## Aviso
 

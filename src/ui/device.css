@@ -13,7 +13,11 @@
 .fg-ic { position: relative; background: none; border: 1px solid #44506a; color: #e8ecf2; border-radius: 6px; height: 28px; min-width: 32px; cursor: pointer; font-family: var(--mono); font-size: .8rem; }
 .fg-ic:hover { background: #3a4558; }
 .fg-dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
-.fg-user { font-size: .8rem; color: #c9d1dd; margin-left: 6px; }
+.fg-user { font-size: .8rem; color: #c9d1dd; margin-left: 6px; background: none; border: 0; cursor: pointer; }
+.fg-top { position: relative; }
+.fg-dd { position: absolute; right: 10px; top: 42px; background: #fff; border: 1px solid #c9d0db; border-radius: 4px; box-shadow: 0 8px 24px #0004; z-index: 20; display: grid; min-width: 260px; }
+.fg-dd button { text-align: left; background: none; border: 0; padding: 9px 14px; cursor: pointer; color: #1d2430; font-size: .82rem; }
+.fg-dd button:hover { background: #f2f6fb; }
 .fg-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px 1fr; }
 .fg-menu { background: #333d4d; overflow: auto; padding: 6px 0 30px; }
 .fg-gh { width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: #dfe5ee; padding: 8px 14px; cursor: pointer; font-size: .86rem; text-align: left; }

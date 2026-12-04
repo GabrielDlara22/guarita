@@ -3,7 +3,7 @@ import { createLab } from '../core/lab.js';
 import { Cli } from '../core/cli.js';
 import { LESSONS } from './lessons.js';
 
-export const newCtx = () => ({ cmds: [], traces: [], quizDone: new Set() });
+export const newCtx = () => ({ cmds: [], traces: [], quizDone: new Set(), answers: {} });
 
 export function runOn(world, fw, script, ctx) {
   const cli = new Cli(world, fw);
@@ -29,8 +29,8 @@ export function applySolution(world, lesson, ctx) {
 export function startState(index) {
   const w = createLab();
   for (let j = 0; j < index; j++) { applySetup(w, LESSONS[j]); applySolution(w, LESSONS[j]); }
-  applySetup(w, LESSONS[index]);
   w.logs = [];
+  applySetup(w, LESSONS[index]);
   w.touch();
   return w;
 }
@@ -39,6 +39,6 @@ export function checkMission(lesson, world, ctx) {
   return (lesson.mission?.tasks ?? []).map((t) => {
     let done = false;
     try { done = !!t.check(world, ctx); } catch { done = false; }
-    return { text: t.text, done };
+    return { text: t.text, done, key: t.key, input: t.input, points: t.points };
   });
 }

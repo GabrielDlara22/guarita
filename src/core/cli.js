@@ -12,7 +12,7 @@ export function tokenize(line) {
   const out = [];
   const re = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g;
   let m;
-  while ((m = re.exec(line))) out.push(m[1] ?? m[2] ?? m[3]);
+  while ((m = re.exec(line))) out.push(m[1] != null ? m[1].replace(/\\(.)/g, '$1') : m[2] ?? m[3]);
   return out;
 }
 
@@ -342,6 +342,9 @@ export class Cli {
       const r = this.pingFromFw(target);
       return r;
     }
+    if (sub === 'backup' && rest[0] === 'config') {
+      return `Please wait...\nBackup da configuração de ${this.hostname()} concluído (no laboratório o arquivo fica disponível em admin ▾ › Configuration › Backup).\nSend config file to ${rest[1] ?? 'tftp'} server OK.`;
+    }
     if (sub === 'dhcp' && rest[0] === 'lease-list') {
       const out = [];
       for (const i of this.world.interfaces(this.fw)) {
@@ -354,7 +357,7 @@ export class Cli {
       }
       return out.join('\n') || '(nenhum servidor DHCP configurado)';
     }
-    fail(`command parse error before '${sub ?? ''}'\nCommand fail. Return code -61`, 'Experimente: execute ping 8.8.8.8 · execute dhcp lease-list');
+    fail(`command parse error before '${sub ?? ''}'\nCommand fail. Return code -61`, 'Experimente: execute ping 8.8.8.8 · execute dhcp lease-list · execute backup config tftp');
   }
 
   pingFromFw(target) {

@@ -2,6 +2,7 @@
 // a busca de políticas, os perfis de segurança, a VPN IPsec e o rastreio de pacotes.
 import { SCHEMA, SITES, DNS_SERVERS, APPS, CATEGORIES } from './schema.js';
 import { newConfig, rows, row, val, entriesOf } from './config.js';
+import { Cli } from './cli.js';
 import { parseCidr, ipToInt, intToIp, inSubnet, isIp, isPrivate, normalizeMac } from './ip.js';
 
 const IF = SCHEMA['system interface'];
@@ -25,6 +26,24 @@ export class World {
   toJSON() { return { fws: this.fws, hosts: this.hosts, logs: this.logs.slice(-300), traceSeq: this.traceSeq, clock: this.clock }; }
   static fromJSON(o) { const w = new World(); Object.assign(w, structuredClone(o)); return w; }
   clone() { return World.fromJSON(this.toJSON()); }
+
+  /** Restaura um arquivo de backup num firewall (tudo ou nada). */
+  restore(fw, text) {
+    const trial = this.clone();
+    const host = /#hostname=(.+)/.exec(text)?.[1]?.trim() ?? fw;
+    trial.fws[fw].cfg = newConfig(host);
+    const cli = new Cli(trial, fw);
+    for (const raw of text.split('\n')) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const r = cli.exec(line);
+      if (r.error) return { ok: false, line, out: r.out, hint: r.hint };
+    }
+    while (cli.depth) cli.exec('end');
+    this.fws[fw].cfg = trial.fws[fw].cfg;
+    this.touch();
+    return { ok: true };
+  }
 
   // ------------------------------------------------------------ interfaces e endereços
   interfaces(fw) {
@@ -54,6 +73,7 @@ export class World {
 
   /** Configuração de rede que o host conseguiu: { ip, prefix, gw, dns, via, iface, reason } */
   hostNet(h) {
+    if (!h.fw) { const c = parseCidr(h.addr); return { ip: intToIp(c.ip), prefix: c.prefix, gw: null, dns: '8.8.8.8', via: 'internet', iface: null }; }
     const seg = this.hostSegment(h);
     if (!seg) return { ip: null, via: null, reason: h.vlan ? `não existe a VLAN ${h.vlan} na ${h.port} do ${h.fw} (ou está desligada)` : `a porta ${h.port} do ${h.fw} não está configurada/ligada` };
     if (h.addr !== 'dhcp') {
@@ -157,9 +177,24 @@ export class World {
         return false;
       }
       const g = row(cfg, 'firewall addrgrp', name);
-      return !!g && (g.member ?? []).some(test);
+      if (g) return (g.member ?? []).some(test);
+      return !!ctx.vip && ctx.vip === name && !!row(cfg, 'firewall vip', name);
     };
     return names.some(test);
+  }
+
+  /** Virtual IP que casa com o pacote chegando pela interface inIf (DNAT). */
+  vipFor(fw, inIf, pkt) {
+    for (const v of rows(this.cfg(fw), 'firewall vip')) {
+      if (v.extip !== pkt.dst || !(v.extintf === 'any' || v.extintf === inIf || !v.extintf)) continue;
+      if (v.portforward === 'enable') {
+        if (pkt.proto !== v.protocol) continue;
+        const [a, b = a] = String((v.extport ?? [])[0] ?? '').split('-').map(Number);
+        if (!(pkt.port >= a && pkt.port <= b)) continue;
+      }
+      return v;
+    }
+    return null;
   }
 
   svcMatch(fw, names, pkt) {
@@ -190,7 +225,7 @@ export class World {
       if (!(p.srcintf ?? []).some((i) => i === 'any' || i === inIf)) why.push(`entrada é ${inIf}, a regra espera ${(p.srcintf ?? []).join('/')}`);
       if (!(p.dstintf ?? []).some((i) => i === 'any' || i === outIf)) why.push(`saída é ${outIf}, a regra espera ${(p.dstintf ?? []).join('/')}`);
       if (!this.addrMatch(fw, p.srcaddr ?? [], pkt.src, { mac: pkt.mac })) why.push(`origem ${pkt.src} não está em ${(p.srcaddr ?? []).join(', ')}`);
-      if (!this.addrMatch(fw, p.dstaddr ?? [], pkt.dst, { domain: pkt.domain })) why.push(`destino ${pkt.dst} não está em ${(p.dstaddr ?? []).join(', ')}`);
+      if (!this.addrMatch(fw, p.dstaddr ?? [], pkt.dst, { domain: pkt.domain, vip: pkt.vip })) why.push(`destino ${pkt.dst} não está em ${(p.dstaddr ?? []).join(', ')}`);
       if (!this.svcMatch(fw, p.service ?? [], pkt)) why.push(`serviço ${pktSvc(pkt)} não está em ${(p.service ?? []).join(', ')}`);
       if (!why.length) return { policy: p, skipped };
       skipped.push({ id: p.key, name: p.name, why });
@@ -361,6 +396,7 @@ export class World {
     const net = this.hostNet(src);
     if (!net.ip) { step(src.name, false, 'Sem rede', `O ${src.label ?? src.name} não tem conexão: ${net.reason}.`); return done(false, 'Sem rede'); }
     if (net.via === 'apipa') { step(src.name, false, `IP ${net.ip} (APIPA)`, `Sem IP válido: ${net.reason}.`); return done(false, 'Sem IP (DHCP não respondeu)'); }
+    if (net.via === 'internet') return this.traceFromInternet(src, net, to, proto, port, { steps, debug, hops, step, dbg, done, tid });
     step(src.name, true, `IP ${net.ip}/${net.prefix}`, `${net.via === 'static' ? 'IP fixo' : net.via === 'reserva' ? 'IP recebido do DHCP (reserva pelo MAC)' : 'IP recebido do DHCP'} · gateway ${net.gw ?? '—'} · DNS ${net.dns ?? '—'}`);
 
     // Resolve o destino
@@ -410,10 +446,44 @@ export class World {
     return this.forward(src.fw, net.iface, pkt, { steps, debug, hops, step, dbg, done, depth: 0, origFw: src.fw });
   }
 
+  /** Alguém na internet (ex.: um celular no 4G) tentando acessar a empresa pelo IP público. */
+  traceFromInternet(src, net, to, proto, port, c) {
+    const { step, done, hops } = c;
+    step(src.name, true, `IP público ${net.ip}`, `${src.label} está fora da empresa, na internet. Para ela, a empresa inteira é só o(s) IP(s) público(s) dos firewalls.`);
+    let dst = to;
+    if (!isIp(to)) {
+      const h = this.host(to);
+      if (h && h.fw) {
+        const n = this.hostNet(h);
+        step(src.name, false, 'IP privado não é alcançável', `${h.label} tem o IP ${n.ip ?? '(nenhum)'}, que é privado: ele não existe na internet. Para alguém de fora chegar nele, é preciso publicar com um Virtual IP e acessar o IP PÚBLICO do firewall.`);
+        return done(false, 'IP privado não é roteado na internet');
+      }
+      if (SITES[to]) { hops.push('internet', `site:${to}`); step('internet', true, `Chegou em ${to}`, 'Acesso normal a um site da internet.'); return done(true, `Site ${to} abriu`); }
+      return done(false, `Não sei quem é "${to}".`);
+    }
+    hops.push('internet');
+    if (isPrivate(dst)) { step('internet', false, 'Descartado na internet', `${dst} é um IP privado: não existe na internet.`); return done(false, 'IP privado não é roteado na internet'); }
+    const fw = Object.keys(this.fws).find((f) => this.interfaces(f).some((i) => i.addr === dst));
+    if (!fw) { step('internet', false, 'Ninguém respondeu', `Nenhum equipamento na internet tem o IP ${dst} (timeout).`); return done(false, 'Destino não existe (timeout)'); }
+    const inIf = this.interfaces(fw).find((i) => i.addr === dst).name;
+    step('internet', true, `Chegou ao IP público do ${fw}`, `${dst} é o IP da ${inIf} do ${fw}. Agora quem decide é ele.`);
+    const pkt = { src: net.ip, dst, proto, port: proto === 'icmp' ? 0 : port, mac: null, domain: null, sport: 40000 + (c.tid * 7919) % 20000 };
+    return this.forward(fw, inIf, pkt, { ...c, depth: 0, origFw: null });
+  }
+
   localIn(fw, inIf, pkt, step, done, dbg) {
     const i = this.iface(fw, inIf);
     const need = pkt.proto === 'icmp' ? 'ping' : pkt.port === 443 ? 'https' : pkt.port === 22 ? 'ssh' : pkt.port === 80 ? 'http' : null;
     dbg('iprope_in_check', `check ${need ?? 'service'} access on ${inIf}`);
+    if (need && ['https', 'ssh', 'http'].includes(need) && (i.allowaccess ?? []).includes(need)) {
+      const admins = rows(this.cfg(fw), 'system admin');
+      const restricted = admins.length && admins.every((a) => [a.trusthost1, a.trusthost2].some((t) => t && t !== '0.0.0.0 0.0.0.0'));
+      const okHost = !restricted || admins.some((a) => [a.trusthost1, a.trusthost2].some((t) => t && t !== '0.0.0.0 0.0.0.0' && inSubnet(pkt.src, t)));
+      if (!okHost) {
+        step(fw, false, 'Bloqueado pelos Trusted Hosts', `A ${inIf} aceita "${need}", mas todos os administradores só podem entrar de IPs confiáveis (Trusted Hosts), e ${pkt.src} não é um deles. O painel nem aparece para esse IP.`);
+        return done(false, 'Origem fora dos Trusted Hosts');
+      }
+    }
     if (need && (i.allowaccess ?? []).includes(need)) {
       step(fw, true, `O próprio ${fw} respondeu`, `O destino era o IP do firewall e "${need}" está liberado em "allowaccess" da ${inIf}.`);
       return done(true, `Respondido pelo ${fw}`);
@@ -439,6 +509,13 @@ export class World {
     hops.push(fw);
     dbg('print_pkt_detail', `vd-root:0 received a packet(proto=${pkt.proto === 'tcp' ? 6 : pkt.proto === 'udp' ? 17 : 1}, ${pkt.src}:${pkt.proto === 'icmp' ? '' : pkt.sport}->${pkt.dst}:${pkt.proto === 'icmp' ? '2048' : pkt.port}) from ${inIf}.`);
     if (c.depth > 3) { step(fw, false, 'Loop de roteamento', 'O pacote ficou dando voltas.'); return done(false, 'Loop de roteamento'); }
+    const vip = !pkt.vip && this.vipFor(fw, inIf, pkt);
+    if (vip) {
+      const mport = vip.portforward === 'enable' && (vip.mappedport ?? [])[0] ? Number(String(vip.mappedport[0]).split('-')[0]) : pkt.port;
+      dbg('get_new_addr', `DNAT ${pkt.dst}:${pkt.port}->${vip.mappedip}:${mport} (VIP ${vip.key})`);
+      step(fw, true, `Virtual IP "${vip.key}": destino trocado`, `O pacote veio para o IP público ${pkt.dst}${vip.portforward === 'enable' ? ` na porta ${pkt.port}` : ''}. O Virtual IP troca o destino pelo servidor interno ${vip.mappedip}${mport !== pkt.port ? ` porta ${mport}` : ''} (isso é DNAT, o "NAT de entrada").`);
+      pkt = { ...pkt, origDst: pkt.dst, dst: vip.mappedip, port: mport, vip: vip.key };
+    }
     const own = this.interfaces(fw).find((i) => i.addr === pkt.dst);
     if (own) return this.localIn(fw, inIf, pkt, step, done, dbg);
 

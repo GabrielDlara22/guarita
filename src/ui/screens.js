@@ -2,7 +2,7 @@
 // Dashboard, Network, Policy & Objects, Security Profiles, VPN, System, Security Fabric, Log & Report.
 import { app, esc, toast } from './main.js';
 import { SCHEMA, CATEGORIES, APPS, APP_CATEGORIES, PROPOSALS, DHGROUPS, BUILTIN_SERVICES } from '../core/schema.js';
-import { rows, val, entriesOf, usages } from '../core/config.js';
+import { rows, val, entriesOf, usages, backupText } from '../core/config.js';
 import { parseCidr, intToIp, macVendor, isIp, inSubnet } from '../core/ip.js';
 import { analyze, score } from '../core/analyzer.js';
 import { VERSION } from '../core/cli.js';
@@ -13,11 +13,11 @@ import { sec, row, text, num, select, toggle, radios, checks, members, bindForm,
 export const MENU = [
   { label: 'Dashboard', icon: '▦', items: [['dash-status', 'Status'], ['dash-network', 'Network']] },
   { label: 'Network', icon: '⇄', items: [['net-interfaces', 'Interfaces'], ['net-dns', 'DNS', 1], ['net-sdwan', 'SD-WAN', 1], ['net-routes', 'Static Routes']] },
-  { label: 'Policy & Objects', icon: '▤', items: [['pol-policy', 'Firewall Policy'], ['pol-address', 'Addresses'], ['pol-isdb', 'Internet Service Database', 1], ['pol-service', 'Services'], ['pol-schedule', 'Schedules', 1], ['pol-vip', 'Virtual IPs', 1], ['pol-pool', 'IP Pools', 1]] },
+  { label: 'Policy & Objects', icon: '▤', items: [['pol-policy', 'Firewall Policy'], ['pol-address', 'Addresses'], ['pol-isdb', 'Internet Service Database', 1], ['pol-service', 'Services'], ['pol-schedule', 'Schedules', 1], ['pol-vip', 'Virtual IPs'], ['pol-pool', 'IP Pools', 1]] },
   { label: 'Security Profiles', icon: '⛨', items: [['sec-av', 'AntiVirus', 1], ['sec-webfilter', 'Web Filter'], ['sec-dns', 'DNS Filter', 1], ['sec-app', 'Application Control'], ['sec-ips', 'Intrusion Prevention', 1], ['sec-ssl', 'SSL/SSH Inspection', 1]] },
   { label: 'VPN', icon: '⛓', items: [['vpn-ipsec', 'IPsec Tunnels'], ['vpn-wizard', 'IPsec Wizard'], ['vpn-ssl', 'SSL-VPN Settings', 1]] },
   { label: 'User & Authentication', icon: '👤', items: [['user-def', 'User Definition', 1], ['user-groups', 'User Groups', 1]] },
-  { label: 'System', icon: '⚙', items: [['sys-admin', 'Administrators', 1], ['sys-settings', 'Settings'], ['sys-firmware', 'Firmware & Registration', 1]] },
+  { label: 'System', icon: '⚙', items: [['sys-admin', 'Administrators'], ['sys-settings', 'Settings'], ['sys-firmware', 'Firmware & Registration', 1]] },
   { label: 'Security Fabric', icon: '✳', items: [['fab-rating', 'Security Rating']] },
   { label: 'Log & Report', icon: '☰', items: [['log-forward', 'Forward Traffic'], ['log-events', 'System Events', 1]] },
 ];
@@ -110,7 +110,7 @@ function deleteEntry(page, path, key, label = key) {
 
 const SRC = {
   intf: () => [['Interface', ['any', ...app.world.interfaces(app.fw).map((i) => i.name)]]],
-  addr: () => [['Address', R('firewall address').map((a) => a.key)], ['Address Group', R('firewall addrgrp').map((a) => a.key)]],
+  addr: () => [['Address', R('firewall address').map((a) => a.key)], ['Address Group', R('firewall addrgrp').map((a) => a.key)], ['Virtual IP', R('firewall vip').map((a) => a.key)]],
   svc: () => [['Service', R('firewall service custom').map((a) => a.key)], ['Service Group', R('firewall service group').map((a) => a.key)]],
 };
 
@@ -846,6 +846,130 @@ function vpnWizard(page) {
   });
 }
 
+
+// =================================================================== POLICY & OBJECTS › VIRTUAL IPS
+function polVip(page) {
+  if (ui.edit) return editVip(page, ui.edit);
+  const list = R('firewall vip');
+  listPage(page, {
+    title: 'Virtual IPs',
+    toolbar: `${tbBtn('new', '+ Create New › Virtual IP')}${tbBtn('edit', '✎ Edit', !!ui.sel)}${tbBtn('delete', '🗑 Delete', !!ui.sel)}`,
+    body: `<table class="tbl"><thead><tr><th>Name</th><th>Details</th><th>Interface</th><th>Services</th><th>Ref.</th></tr></thead><tbody>
+      ${list.map((v) => `<tr data-row="${esc(v.key)}" class="${ui.sel === v.key ? 'sel' : ''}"><td>🌐 ${esc(v.key)}</td><td>${v.extip} → ${v.mappedip}${v.portforward === 'enable' ? ` <span class="mut">(${v.protocol.toUpperCase()}: ${(v.extport ?? []).join(' ')} → ${(v.mappedport ?? v.extport ?? []).join(' ')})</span>` : ''}</td><td>${chip(v.extintf ?? 'any', 'if')}</td><td>${v.portforward === 'enable' ? chip(`${v.protocol.toUpperCase()}/${(v.extport ?? []).join(' ')}`, 'sv') : chip('ALL', 'sv')}</td><td>${usages(cfg(), 'firewall vip', v.key).length}</td></tr>`).join('') || '<tr><td colspan="5" class="mut">No results</td></tr>'}
+    </tbody></table>`,
+  });
+  selectable(page, (k) => { ui.edit = k; renderScreen(page); });
+  onToolbar(page, { new: () => { ui.edit = '__new__'; renderScreen(page); }, edit: () => { ui.edit = ui.sel; renderScreen(page); }, delete: () => deleteEntry(page, 'firewall vip', ui.sel) });
+}
+function editVip(page, key) {
+  const isNew = key === '__new__';
+  const v = isNew ? null : R('firewall vip').find((x) => x.key === key);
+  const wan = app.world.interfaces(app.fw).find((i) => i.role === 'wan');
+  const st = ui.data ??= { name: isNew ? '' : key, comment: v?.comment ?? '', extintf: v?.extintf ?? wan?.name ?? 'port1', extip: v && v.extip !== '0.0.0.0' ? v.extip : (wan?.addr ?? ''), mappedip: v && v.mappedip !== '0.0.0.0' ? v.mappedip : '', pf: (v?.portforward ?? 'disable') === 'enable', protocol: v?.protocol ?? 'tcp', extport: (v?.extport ?? []).join(' '), mappedport: (v?.mappedport ?? []).join(' ') };
+  const draw = () => editPage(page, isNew ? 'New Virtual IP' : 'Edit Virtual IP', `
+    ${row('Name', isNew ? text('name', st.name, 'ex.: vip-loja') : `<b>${esc(key)}</b>`)}${row('Comments', text('comment', st.comment))}${row('Color', '<span class="color-dot"></span>')}
+    ${sec('Network', row('Interface', select('extintf', st.extintf, ['any', ...app.world.interfaces(app.fw).map((i) => i.name)]), 'Por onde chega o acesso de fora') + row('Type', radios('_t', 'static', [['static', 'Static NAT'], ['fqdn', 'FQDN']])) + row('External IP address/range', text('extip', st.extip, '203.0.113.10'), 'O IP PÚBLICO que as pessoas acessam') + row('Map to IPv4 address/range', text('mappedip', st.mappedip, '172.16.50.10'), 'O IP INTERNO do servidor de verdade'))}
+    ${sec(`${toggle('pf', st.pf)} Port Forwarding`, st.pf ? row('Protocol', radios('protocol', st.protocol, [['tcp', 'TCP'], ['udp', 'UDP']])) + row('External service port', text('extport', st.extport, '443'), 'A porta que se acessa de fora') + row('Map to IPv4 port', text('mappedport', st.mappedport, '443'), 'A porta no servidor interno') : '<p class="mut small">Desligado: TODAS as portas do IP público vão para o servidor. Quase nunca é o que você quer.</p>')}`);
+  draw();
+  bindForm(page, st, { redraw: draw, onChange: (k) => k === 'pf' });
+  page.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-cancel]')) { ui.edit = null; ui.data = null; renderScreen(page); }
+    if (!ev.target.closest('[data-ok]')) return;
+    const name = isNew ? st.name.trim() : key;
+    if (!name) { formError(page, { out: 'Name is required' }); return; }
+    const want = { extintf: q(st.extintf), extip: st.extip || null, mappedip: st.mappedip || null, portforward: st.pf ? 'enable' : 'disable', protocol: st.pf ? st.protocol : undefined, extport: st.pf ? st.extport.trim() || null : undefined, mappedport: st.pf ? (st.mappedport.trim() || st.extport.trim()) || null : undefined, comment: st.comment ? q(st.comment) : null };
+    const orig = v ? { extintf: q(v.extintf ?? 'any'), extip: v.extip, mappedip: v.mappedip, portforward: v.portforward, protocol: v.protocol, extport: (v.extport ?? []).join(' ') || null, mappedport: (v.mappedport ?? []).join(' ') || null, comment: v.comment ? q(v.comment) : null } : { portforward: 'disable', protocol: 'tcp' };
+    const lines = diffSets(orig, want);
+    commit(page, lines.length || isNew ? block('firewall vip', name, lines) : '', () => { ui.edit = null; ui.data = null; });
+  });
+}
+
+// =================================================================== SYSTEM › ADMINISTRATORS
+function sysAdmins(page) {
+  if (ui.edit) return editAdmin(page, ui.edit);
+  const list = R('system admin');
+  const th = (a) => [a.trusthost1, a.trusthost2].filter((t) => t && t !== '0.0.0.0 0.0.0.0').map(cidr);
+  listPage(page, {
+    title: 'Administrators',
+    toolbar: `${tbBtn('new', '+ Create New › Administrator')}${tbBtn('edit', '✎ Edit', !!ui.sel)}${tbBtn('delete', '🗑 Delete', !!ui.sel)}`,
+    body: `<table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Administrator Profile</th><th>Trusted Hosts</th><th>Password</th><th>Comments</th></tr></thead><tbody>
+      <tr class="grp"><td colspan="6">▾ System Administrator ${list.length}</td></tr>
+      ${list.map((a) => `<tr data-row="${esc(a.key)}" class="${ui.sel === a.key ? 'sel' : ''}"><td>👤 ${esc(a.key)}</td><td>Local</td><td>${chip(a.accprofile, a.accprofile === 'super_admin' ? 'pf' : '')}</td><td>${th(a).map((t) => chip(t, 'ad')).join('') || '<span class="mut">Any</span>'}</td><td>${a.password ? '••••••••' : '<span class="dn2">⚠ sem senha</span>'}</td><td class="mut">${esc(a.comments ?? '')}</td></tr>`).join('')}
+    </tbody></table>`,
+  });
+  selectable(page, (k) => { ui.edit = k; renderScreen(page); });
+  onToolbar(page, {
+    new: () => { ui.edit = '__new__'; renderScreen(page); }, edit: () => { ui.edit = ui.sel; renderScreen(page); },
+    delete: () => { if (R('system admin').length <= 1) { toast('⛔ Precisa existir pelo menos um administrador.', 'err'); return; } deleteEntry(page, 'system admin', ui.sel); },
+  });
+}
+function editAdmin(page, key) {
+  const isNew = key === '__new__';
+  const a = isNew ? null : R('system admin').find((x) => x.key === key);
+  const th = (t) => (t && t !== '0.0.0.0 0.0.0.0' ? cidr(t) : '');
+  const st = ui.data ??= { name: isNew ? '' : key, profile: a?.accprofile ?? 'read_only', pw: '', pw2: '', trust: !!(a && (th(a.trusthost1) || th(a.trusthost2))), t1: th(a?.trusthost1), t2: th(a?.trusthost2), comments: a?.comments ?? '' };
+  const draw = () => editPage(page, isNew ? 'New Administrator' : 'Edit Administrator', `
+    ${row('Username', isNew ? text('name', st.name, 'ex.: suporte') : `<b>${esc(key)}</b>`)}${row('Type', radios('_t', 'local', [['local', 'Local User'], ['remote', 'Match a user on a remote server group']]))}
+    ${row(isNew ? 'Password' : 'Change Password', `<input class="f-in" type="password" data-k="pw" value="${esc(st.pw)}" placeholder="${isNew ? '' : 'deixe vazio para manter'}"/>`, 'Pelo menos 8 caracteres')}${row('Confirm Password', `<input class="f-in" type="password" data-k="pw2" value="${esc(st.pw2)}"/>`)}
+    ${row('Administrator profile', select('profile', st.profile, [['super_admin', 'super_admin (tudo)'], ['prof_admin', 'prof_admin'], ['read_only', 'read_only (só consulta)']]), 'O que esse usuário pode fazer no painel')}
+    ${row('Comments', text('comments', st.comments))}
+    ${sec(`${toggle('trust', st.trust)} Restrict login to trusted hosts`, st.trust ? row('Trusted Host 1', text('t1', st.t1, '192.168.10.50/32')) + row('Trusted Host 2', text('t2', st.t2, 'opcional')) + '<p class="mut small">Só esses IPs/redes conseguem abrir a tela de login com esse usuário.</p>' : '')}`);
+  draw();
+  bindForm(page, st, { redraw: draw, onChange: (k) => k === 'trust' });
+  page.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-cancel]')) { ui.edit = null; ui.data = null; renderScreen(page); }
+    if (!ev.target.closest('[data-ok]')) return;
+    const name = isNew ? st.name.trim() : key;
+    if (!name) { formError(page, { out: 'Username is required' }); return; }
+    if (st.pw !== st.pw2) { formError(page, { out: 'Passwords do not match', hint: 'As duas senhas precisam ser iguais.' }); return; }
+    if (isNew && !st.pw) { formError(page, { out: 'Password is required', hint: 'Todo administrador precisa de senha.' }); return; }
+    const want = { accprofile: st.profile, password: st.pw ? q(st.pw) : undefined, trusthost1: st.trust && st.t1 ? st.t1 : null, trusthost2: st.trust && st.t2 ? st.t2 : null, comments: st.comments ? q(st.comments) : null };
+    const orig = a ? { accprofile: a.accprofile, trusthost1: th(a.trusthost1) || null, trusthost2: th(a.trusthost2) || null, comments: a.comments ? q(a.comments) : null } : { accprofile: 'super_admin' };
+    const lines = diffSets(orig, want).map((l) => (/set password/.test(l) ? l : l));
+    commit(page, lines.length || isNew ? block('system admin', name, lines) : '', () => { ui.edit = null; ui.data = null; });
+  });
+}
+
+// =================================================================== BACKUP / RESTORE (menu do admin)
+export function openBackup() {
+  const old = document.querySelector('.picker'); old?.remove();
+  const box = document.createElement('div');
+  box.className = 'picker';
+  box.innerHTML = `<div class="pk-head"><b>Configuration</b><button class="pk-x" data-x>✕</button></div><div class="pk-body">
+    <h4 style="margin:4px 0 6px">💾 Backup</h4><p class="mut small">Baixa a configuração inteira de ${esc(app.fw)} num arquivo .conf (as senhas vão cifradas). Faça antes de qualquer mudança grande.</p>
+    <button class="fbtn primary" data-backup>Backup</button>
+    <h4 style="margin:18px 0 6px">♻️ Restore</h4><p class="mut small">Carrega um arquivo de backup e substitui TODA a configuração atual de ${esc(app.fw)}.</p>
+    <input type="file" accept=".conf,.txt" data-file class="f-in" style="min-width:0;width:100%"/>
+    <div class="f-error" hidden></div></div>`;
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-x]')) box.remove();
+    if (e.target.closest('[data-backup]')) {
+      const txt = backupText(cfg(), cfg()['system global'].f.hostname ?? app.fw);
+      const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `${app.fw}_${new Date(app.world.clock).toISOString().slice(0, 10)}.conf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      app.recordCmd(app.fw, 'gui:backup');
+      app.changed({ page: false });
+      toast(`💾 Backup de ${esc(app.fw)} baixado.`, 'ok');
+    }
+  });
+  box.addEventListener('change', async (e) => {
+    const f = e.target.closest('[data-file]')?.files?.[0];
+    if (!f) return;
+    const text = await f.text();
+    if (!confirm(`Restaurar ${f.name} em ${app.fw}? A configuração atual será substituída.`)) return;
+    const r = app.world.restore(app.fw, text);
+    if (!r.ok) { formError(box, r); return; }
+    app.recordCmd(app.fw, 'gui:restore');
+    box.remove();
+    app.changed();
+    toast(`♻️ Configuração restaurada a partir de ${esc(f.name)}.`, 'ok');
+  });
+  document.body.appendChild(box);
+}
+
 // =================================================================== SYSTEM / FABRIC / LOG
 function sysSettings(page) {
   const g = cfg()['system global'].f;
@@ -902,6 +1026,6 @@ function logForward(page) {
 const SCREENS = {
   'dash-status': dashStatus, 'dash-network': dashNetwork, 'net-interfaces': netInterfaces, 'net-routes': netRoutes,
   'pol-policy': polPolicy, 'pol-address': polAddress, 'pol-service': polService, 'sec-webfilter': secWebfilter, 'sec-app': secApp,
-  'vpn-ipsec': vpnIpsec, 'vpn-wizard': vpnWizard, 'sys-settings': sysSettings, 'fab-rating': fabRating, 'log-forward': logForward,
+  'vpn-ipsec': vpnIpsec, 'vpn-wizard': vpnWizard, 'sys-settings': sysSettings, 'pol-vip': polVip, 'sys-admin': sysAdmins, 'fab-rating': fabRating, 'log-forward': logForward,
 };
 export { inSubnet };

@@ -3,7 +3,8 @@
 
 const YESNO = { type: 'enum', options: ['enable', 'disable'] };
 const IFACE_REF = { type: 'ref', ref: ['system interface'], multi: true, extra: ['any'] };
-const ADDR_REF = { type: 'ref', ref: ['firewall address', 'firewall addrgrp'], multi: true };
+const ADDR_REF = { type: 'ref', ref: ['firewall address', 'firewall addrgrp', 'firewall vip'], multi: true };
+const GRP_REF = { type: 'ref', ref: ['firewall address', 'firewall addrgrp'], multi: true };
 const SVC_REF = { type: 'ref', ref: ['firewall service custom', 'firewall service group'], multi: true };
 
 export const PROPOSALS = [
@@ -99,6 +100,16 @@ export const SCHEMA = {
       description: { type: 'string' },
     },
   },
+  'system admin': {
+    kind: 'table', key: 'name', keyType: 'string', label: 'Administradores',
+    fields: {
+      accprofile: { type: 'enum', options: ['super_admin', 'prof_admin', 'read_only'], default: 'super_admin', help: 'O que esse usuário pode fazer no painel' },
+      password: { type: 'password', help: 'Senha de acesso ao painel' },
+      trusthost1: { type: 'ipmask', default: '0.0.0.0 0.0.0.0', normalize: true, help: 'De onde esse usuário pode entrar' },
+      trusthost2: { type: 'ipmask', default: '0.0.0.0 0.0.0.0', normalize: true },
+      comments: { type: 'string' },
+    },
+  },
   'system dhcp server': {
     kind: 'table', key: 'id', keyType: 'int', label: 'Servidores DHCP',
     fields: {
@@ -143,7 +154,20 @@ export const SCHEMA = {
   },
   'firewall addrgrp': {
     kind: 'table', key: 'name', keyType: 'string', label: 'Grupos de endereços',
-    fields: { member: ADDR_REF, comment: { type: 'string' } },
+    fields: { member: GRP_REF, comment: { type: 'string' } },
+  },
+  'firewall vip': {
+    kind: 'table', key: 'name', keyType: 'string', label: 'Virtual IPs',
+    fields: {
+      extintf: { type: 'ref', ref: ['system interface'], extra: ['any'], help: 'Interface por onde chega o acesso de fora (normalmente a WAN)' },
+      extip: { type: 'ip', default: '0.0.0.0', help: 'IP público que as pessoas acessam' },
+      mappedip: { type: 'ip', default: '0.0.0.0', help: 'IP interno do servidor de verdade' },
+      portforward: { ...YESNO, default: 'disable', help: 'Encaminhar só uma porta (em vez do IP inteiro)' },
+      protocol: { type: 'enum', options: ['tcp', 'udp'], default: 'tcp' },
+      extport: { type: 'portrange', help: 'Porta pública' },
+      mappedport: { type: 'portrange', help: 'Porta no servidor interno' },
+      comment: { type: 'string' },
+    },
   },
   'firewall service custom': {
     kind: 'table', key: 'name', keyType: 'string', label: 'Serviços',
@@ -265,4 +289,5 @@ export const REQUIRED = {
   'router static': ['device'],
   'vpn ipsec phase1-interface': ['interface', 'remote-gw', 'psksecret'],
   'vpn ipsec phase2-interface': ['phase1name'],
+  'firewall vip': ['extip', 'mappedip'],
 };

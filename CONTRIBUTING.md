@@ -10,7 +10,6 @@ Obrigado pelo interesse! 🛡️
 
 ## Ideias
 
-- VIP / port forwarding (publicar um servidor interno na internet)
 - SD-WAN com dois links de internet e failover
 - Usuários e grupos (autenticação por usuário em vez de IP/MAC)
 - VPN client-to-site (acesso remoto)

@@ -92,6 +92,29 @@ export function analyze(world, fw) {
     if ((i.allowaccess ?? []).includes('telnet')) add('erro', 'Telnet ligado', 'Telnet manda a senha sem criptografia. Use SSH.', `system interface ${i.name}`);
   }
 
+  // 3b) Contas de administrador
+  const admins = rows(cfg, 'system admin');
+  for (const a of admins) {
+    if (!a.password) add('erro', `Administrador "${a.key}" sem senha`, 'Qualquer pessoa que alcance o painel entra como esse usuário. Defina uma senha forte (System › Administrators).', `system admin ${a.key}`);
+    else if (a.password.length < 8) add('aviso', `Senha fraca no administrador "${a.key}"`, 'Use pelo menos 8 caracteres, misturando letras, números e símbolos.', `system admin ${a.key}`);
+  }
+  if (admins.length && !admins.some((a) => [a.trusthost1, a.trusthost2].some((t) => t && t !== '0.0.0.0 0.0.0.0'))) add('aviso', 'Nenhum administrador com Trusted Hosts', 'O login do painel é aceito de qualquer IP que alcance o firewall. Restrinja aos IPs da equipe de TI.', 'system admin');
+  if (admins.filter((a) => a.accprofile === 'super_admin').length > 2) add('dica', 'Muitos super_admin', 'Dê o perfil super_admin só a quem precisa. Para consulta, use read_only.', 'system admin');
+
+  // 3c) Serviços publicados (Virtual IP)
+  for (const v of rows(cfg, 'firewall vip')) {
+    if (v.portforward !== 'enable') add('aviso', `Virtual IP "${v.key}" publica TODAS as portas do servidor`, `Sem Port Forwarding, qualquer porta de ${v.mappedip} fica acessível pela internet. Encaminhe só a porta necessária (ex.: 443).`, `firewall vip ${v.key}`);
+    for (const p of policies) {
+      if (p.status !== 'enable' || p.action !== 'accept' || !(p.dstaddr ?? []).includes(v.key)) continue;
+      if ((p.service ?? []).includes('ALL')) add('aviso', `Política ${p.key} publica o servidor com Service ALL`, 'Na política de entrada, libere só o serviço do servidor (ex.: HTTPS).', `firewall policy ${p.key}`);
+    }
+  }
+  const dmz = ifaces.filter((i) => i.role === 'dmz').map((i) => i.name);
+  const lan = ifaces.filter((i) => i.role === 'lan').map((i) => i.name);
+  for (const p of policies) {
+    if (p.status === 'enable' && p.action === 'accept' && (p.srcintf ?? []).some((i) => dmz.includes(i)) && (p.dstintf ?? []).some((i) => lan.includes(i))) add('aviso', `Política ${p.key} deixa a DMZ entrar na LAN`, 'Se o servidor publicado for invadido, o atacante ganha caminho para a rede interna. DMZ → LAN deve ser a exceção, bem restrita.', `firewall policy ${p.key}`);
+  }
+
   // 4) VPN fraca
   for (const p of rows(cfg, 'vpn ipsec phase1-interface')) {
     const weak = (p.proposal ?? []).filter((x) => WEAK_PROPOSALS.includes(x));

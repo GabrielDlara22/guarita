@@ -9,6 +9,9 @@ export const HOSTS = [
   { name: 'pc-ana', label: 'PC da Ana', dept: 'Financeiro', fw: 'FW-MATRIZ', port: 'port2', vlan: 30, mac: '3c:52:82:7e:30:03', addr: 'dhcp', kind: 'pc' },
   { name: 'impressora', label: 'Impressora do Financeiro', dept: 'Financeiro', fw: 'FW-MATRIZ', port: 'port2', vlan: 30, mac: '00:26:ab:42:91:0c', addr: 'dhcp', kind: 'printer', listens: [{ proto: 'tcp', port: 9100 }, { proto: 'tcp', port: 80 }] },
   { name: 'pc-carla', label: 'PC da Carla', dept: 'Filial Rio', fw: 'FW-FILIAL', port: 'port2', vlan: null, mac: '2c:f0:5d:11:40:04', addr: 'dhcp', kind: 'pc' },
+  { name: 'srv-web', label: 'Servidor Web (loja online)', dept: 'DMZ', fw: 'FW-MATRIZ', port: 'port3', vlan: null, mac: '00:15:5d:21:60:0b', addr: '172.16.50.10/24', gw: '172.16.50.1', dns: '8.8.8.8', kind: 'server', listens: [{ proto: 'tcp', port: 443 }, { proto: 'tcp', port: 80 }, { proto: 'tcp', port: 22 }] },
+  { name: 'visitante', label: 'Celular do visitante', dept: 'Wi-Fi visitantes', fw: 'FW-FILIAL', port: 'port2', vlan: 40, mac: 'b8:27:eb:77:40:0d', addr: 'dhcp', kind: 'phone' },
+  { name: 'cliente-externo', label: 'Cliente na internet (4G)', dept: 'Internet', fw: null, port: null, vlan: null, mac: '70:85:c2:00:4e:0e', addr: '192.0.2.50/32', kind: 'phone' },
   { name: 'srv-erp', label: 'Servidor ERP', dept: 'Filial Rio', fw: 'FW-FILIAL', port: 'port2', vlan: null, mac: '00:0c:29:8e:50:0a', addr: '192.168.20.10/24', gw: '192.168.20.1', dns: '8.8.8.8', kind: 'server', listens: [{ proto: 'tcp', port: 8069 }, { proto: 'tcp', port: 22 }] },
 ];
 

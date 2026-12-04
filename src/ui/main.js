@@ -5,7 +5,7 @@ import { createLab } from '../core/lab.js';
 import { LESSONS } from '../lessons/lessons.js';
 import { startState, applySetup, newCtx } from '../lessons/runner.js';
 import { renderLesson, updateMission } from './lesson.js';
-import { renderScreen, resetScreenState, MENU, TITLES } from './screens.js';
+import { renderScreen, resetScreenState, MENU, TITLES, openBackup } from './screens.js';
 import { renderTopology } from './topology.js';
 import { renderTerminal } from './terminal.js';
 
@@ -13,7 +13,7 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const KEY = 'guarita:v2';
+const KEY = 'guarita:v3';
 const PAGES = new Set(Object.keys(TITLES));
 
 export const app = {
@@ -27,6 +27,8 @@ export const app = {
   ctx: newCtx(),
   quizAnswers: {},
   hintsShown: {},
+  lessonPage: {},
+  gaveUp: {},
   clis: {},
   term: { 'FW-MATRIZ': [], 'FW-FILIAL': [] },
   lastTrace: null,
@@ -89,7 +91,7 @@ export const app = {
     app.clis = {};
     app.term = { 'FW-MATRIZ': [], 'FW-FILIAL': [] };
     app.lastTrace = null;
-    app.hintsShown[LESSONS[i].id] = 0;
+    if (fresh) app.hintsShown[LESSONS[i].id] = 0;
     resetScreenState();
     save();
     renderLesson();
@@ -166,7 +168,7 @@ function renderStage() {
   stage.innerHTML = `<div class="fg">
     <div class="fg-top"><span class="fg-burger">☰</span><span class="fg-logo">⛨</span><span class="fg-host">${host}</span>
       <span class="fg-crumb">${esc(group?.label ?? '')} › ${esc(TITLES[app.page] ?? '')}</span>
-      <div class="fg-right"><button class="fg-ic" id="cli-btn" title="CLI Console">&gt;_</button><button class="fg-ic" title="Notificações">🔔<i class="fg-dot" hidden></i></button><span class="fg-user">👤 admin ▾</span></div></div>
+      <div class="fg-right"><button class="fg-ic" id="cli-btn" title="CLI Console">&gt;_</button><button class="fg-ic" title="Notificações">🔔<i class="fg-dot" hidden></i></button><button class="fg-user" id="admin-menu">👤 admin ▾</button><div class="fg-dd" id="admin-dd" hidden><button data-dd="backup">⚙ Configuration › Backup / Restore</button><button data-dd="admins">👤 System › Administrators</button><button data-dd="logout">⏻ Logout</button></div></div></div>
     <div class="fg-body"><nav class="fg-menu">${MENU.map((g) => `<div class="fg-grp ${openGroups.has(g.label) ? 'open' : ''}"><button class="fg-gh" data-grp="${esc(g.label)}"><span class="gi">${g.icon}</span>${esc(g.label)}<span class="car">›</span></button>
       <div class="fg-items">${g.items.map(([id, label, off]) => `<button class="fg-it ${id === app.page ? 'on' : ''} ${off ? 'off' : ''}" data-go="${id}" ${off ? 'title="Existe no equipamento real; não simulado aqui"' : ''}>${esc(label)}</button>`).join('')}</div></div>`).join('')}</nav>
       <main class="fg-content" id="page"></main></div></div>`;
@@ -189,6 +191,14 @@ $('#stage').addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('#cli-btn')) { app.consoleOpen ? closeConsole() : app.openConsole(); }
+  if (e.target.closest('#admin-menu')) { const dd = $('#admin-dd'); dd.hidden = !dd.hidden; return; }
+  const dd = e.target.closest('[data-dd]');
+  if (dd) {
+    $('#admin-dd').hidden = true;
+    if (dd.dataset.dd === 'backup') openBackup();
+    if (dd.dataset.dd === 'admins') app.go('sys-admin');
+    if (dd.dataset.dd === 'logout') toast('No laboratório você nunca é deslogado 🙂', 'ok');
+  }
 });
 
 // ---------------------------------------------------------------- CLI Console (janela flutuante)
@@ -218,8 +228,8 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       mode: app.mode, fw: app.fw, page: app.page, view: app.view, lessonIdx: app.lessonIdx,
-      completed: [...app.completed], quizAnswers: app.quizAnswers,
-      ctx: { cmds: app.ctx.cmds.slice(-200), traces: app.ctx.traces.slice(-100), quizDone: [...app.ctx.quizDone] },
+      completed: [...app.completed], quizAnswers: app.quizAnswers, lessonPage: app.lessonPage, hintsShown: app.hintsShown, gaveUp: app.gaveUp,
+      ctx: { cmds: app.ctx.cmds.slice(-200), traces: app.ctx.traces.slice(-100), quizDone: [...app.ctx.quizDone], answers: app.ctx.answers },
       world: app.world?.toJSON(),
       other: (app.mode === 'lab' ? app.aulaWorld : app.labWorld)?.toJSON() ?? null,
     }));
@@ -231,7 +241,8 @@ function load() {
     if (!d?.world) return false;
     Object.assign(app, { mode: d.mode ?? 'aula', fw: d.fw ?? 'FW-MATRIZ', page: PAGES.has(d.page) ? d.page : 'dash-status', view: d.view ?? 'gui', lessonIdx: Math.min(d.lessonIdx ?? 0, LESSONS.length - 1), quizAnswers: d.quizAnswers ?? {} });
     app.completed = new Set(d.completed ?? []);
-    app.ctx = { cmds: d.ctx?.cmds ?? [], traces: d.ctx?.traces ?? [], quizDone: new Set(d.ctx?.quizDone ?? []) };
+    app.ctx = { cmds: d.ctx?.cmds ?? [], traces: d.ctx?.traces ?? [], quizDone: new Set(d.ctx?.quizDone ?? []), answers: d.ctx?.answers ?? {} };
+    app.lessonPage = d.lessonPage ?? {}; app.hintsShown = d.hintsShown ?? {}; app.gaveUp = d.gaveUp ?? {};
     app.world = World.fromJSON(d.world);
     if (d.other) { if (app.mode === 'lab') app.aulaWorld = World.fromJSON(d.other); else app.labWorld = World.fromJSON(d.other); }
     return true;
