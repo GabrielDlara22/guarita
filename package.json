@@ -1,0 +1,14 @@
+{
+  "name": "guarita",
+  "version": "1.0.0",
+  "description": "Um firewall de nova geração simulado no navegador, com CLI estilo FortiOS, VPN IPsec, filtro web, rastreio de pacotes e uma aula interativa para quem não sabe nada de redes. Zero dependências.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "keywords": ["firewall", "network", "ipsec", "vpn", "fortigate", "fortios", "cidr", "dhcp", "education", "simulation"]
+}
